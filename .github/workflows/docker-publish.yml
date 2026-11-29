@@ -12,12 +12,16 @@ on:
     tags:
       - 'v*'
 
+# Read-only token by default; a job that writes (publish-helm) asks for more.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Fail fast if the release bump forgot the Helm chart (helm/Chart.yaml,
       # helm/values.yaml, helm/README.md must match VERSION-DOCKERREVISION).
       - name: Check Helm chart versions
@@ -32,7 +36,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -48,7 +52,7 @@ jobs:
     needs: test
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -63,7 +67,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -78,7 +82,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -94,7 +98,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -109,7 +113,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -124,7 +128,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -139,7 +143,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -154,7 +158,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -169,7 +173,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -184,7 +188,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -199,7 +203,7 @@ jobs:
     needs: test
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -215,7 +219,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -231,7 +235,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -249,7 +253,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -266,7 +270,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -283,7 +287,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -300,7 +304,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -317,7 +321,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -334,7 +338,7 @@ jobs:
     runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Common setup
         uses: ./.github/actions/docker-common
         with:
@@ -370,10 +374,10 @@ jobs:
       PAGES_URL: https://guimard.github.io/llng-docker
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Helm
-        uses: azure/setup-helm@v5
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v3.14.4
 

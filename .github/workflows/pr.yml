@@ -4,11 +4,15 @@ on:
   push:
     branches-ignore: [master,experimental,lts-2.21]
 
+# Read-only token: building and testing the images writes nothing to the repository.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: build_and_test
         run: ./build-all
