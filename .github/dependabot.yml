@@ -1,0 +1,13 @@
+# Keep the SHA-pinned actions current. Dependabot reads this file on the
+# default branch only, so the LTS branch gets its own entry here.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/docker-common"]
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/docker-common"]
+    target-branch: lts-2.21
+    schedule:
+      interval: weekly
