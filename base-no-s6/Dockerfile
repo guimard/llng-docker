@@ -78,7 +78,7 @@ COPY *.patch /
 
 # Web::Session (fork of Apache::Session::Browseable), Debian package of its
 # GitHub release
-ARG WEB_SESSION_VERSION=1.0.0
+ARG WEB_SESSION_VERSION=1.2.0
 ADD https://github.com/linagora/perl-Web-Session/releases/download/v${WEB_SESSION_VERSION}/libweb-session-perl_${WEB_SESSION_VERSION}-1_all.deb /tmp/
 
 COPY --from=llng-client /tmp/simple-oidc-client-master/sh/llng /usr/local/lib
