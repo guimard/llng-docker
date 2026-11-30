@@ -16,6 +16,9 @@ on:
 permissions:
   contents: read
 
+# CI_RUNNER, set while self-hosted runners are up, routes the jobs to them.
+# The multi-platform builds of the tags stay on GitHub-hosted runners: QEMU
+# registers its binfmt handlers in the kernel of the host.
 jobs:
   # Gate for version tags: the images and the Helm chart are versioned from
   # VERSION-DOCKERREVISION below, NOT from the git tag name. Refuse to run the
@@ -25,7 +28,7 @@ jobs:
   # pass it as a no-op; `test` depends on it, and every other job depends on
   # `test`, so a mismatch blocks everything.
   check-tag:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Tag must equal v${VERSION}-${DOCKERREVISION}
         if: startsWith(github.ref, 'refs/tags/')
@@ -42,7 +45,7 @@ jobs:
 
   test:
     needs: check-tag
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,7 +61,7 @@ jobs:
 
   build-and-push-pg:
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,7 +76,7 @@ jobs:
           VERSION: ${{ env.PGVERSION }}
 
   build-and-push-base:
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     needs: test
     steps:
       - name: Checkout code
@@ -89,7 +92,7 @@ jobs:
 
   build-and-push-portal:
     needs: build-and-push-base
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -104,7 +107,7 @@ jobs:
 
   build-and-push-portal-hiperf:
     needs: build-and-push-base
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -120,7 +123,7 @@ jobs:
 
   build-and-push-pubsub-server:
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -135,7 +138,7 @@ jobs:
 
   build-and-push-cron:
     needs: build-and-push-base
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -150,7 +153,7 @@ jobs:
 
   build-and-push-cron-task:
     needs: build-and-push-base
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -165,7 +168,7 @@ jobs:
 
   build-and-push-sessions-backup:
     needs: build-and-push-base
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -180,7 +183,7 @@ jobs:
 
   build-and-push-manager:
     needs: build-and-push-base
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -195,7 +198,7 @@ jobs:
 
   build-and-push-full:
     needs: build-and-push-portal
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -210,7 +213,7 @@ jobs:
 
   build-and-push-ssoaas-fastcgi-server:
     needs: build-and-push-base
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -224,7 +227,7 @@ jobs:
           SHORT_DESCRIPTION: 'LemonLDAP::NG SSOaaS FastCGI Server'
 
   build-and-push-base-no-s6:
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     needs: test
     steps:
       - name: Checkout code
@@ -241,7 +244,7 @@ jobs:
 
   build-and-push-portal-no-s6:
     needs: build-and-push-base-no-s6
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -257,7 +260,7 @@ jobs:
 
   build-and-push-portal-hiperf-no-s6:
     needs: build-and-push-base-no-s6
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -275,7 +278,7 @@ jobs:
 
   build-and-push-cron-no-s6:
     needs: build-and-push-base-no-s6
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -292,7 +295,7 @@ jobs:
 
   build-and-push-cron-task-no-s6:
     needs: build-and-push-base-no-s6
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -309,7 +312,7 @@ jobs:
 
   build-and-push-sessions-backup-no-s6:
     needs: build-and-push-base-no-s6
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -326,7 +329,7 @@ jobs:
 
   build-and-push-manager-no-s6:
     needs: build-and-push-base-no-s6
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -343,7 +346,7 @@ jobs:
 
   build-and-push-full-no-s6:
     needs: build-and-push-portal-no-s6
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -360,7 +363,7 @@ jobs:
 
   build-and-push-ssoaas-fastcgi-server-no-s6:
     needs: build-and-push-base-no-s6
-    runs-on: ubuntu-latest
+    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
