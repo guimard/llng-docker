@@ -1,46 +1,35 @@
 # Changes
 
-## v2.23.4-12 _(unreleased)_
+## v2.23.4-12 _(2026-12-30)_
 
-- cron-task: the session purge didn't run since v2.23.4-8. The container
-  runs as `www-data`, which can't prepare syslogd's log directories, and S6
-  now stops the container when a service fails. syslogd is removed from this
-  image (the purge logs to stdout), and a test checks that the purge runs to
-  its end. Workaround for older images: the `-no-s6` variant
-- Install [Web::Session](https://github.com/linagora/perl-Web-Session) 1.0.0,
-  fork of Apache::Session::Browseable, from its Debian package
-- New configurations use `Web::Session::PgJSON` (`PG_SERVER`) and
-  `Web::Session::Redis` (`REDIS_SERVER`); existing ones keep their session
-  backends
-- New `/usr/share/docker-llng/convert-to-web-session` script: converts the
-  compatible Apache::Session::Browseable and Apache::Session::File session
-  backends of an existing configuration to Web::Session (PostgreSQL
-  connection pool enabled, see the README of `base`)
-- Session purge: clean the lock files of `Web::Session::File` and delete the
-  corrupted sessions of the Web::Session SQL and LDAP backends with `--force`
-- The bundled copy of Apache::Session::Browseable is removed: its modules
-  storing sessions in the Web::Session format (`PgJSON`, `Patroni`,
-  `MySQLJSON`, `Redis`, `SQLite`, `File`, `LDAP`, `Cassandra`) are now aliases
-  of Web::Session, which fixes the SQL injection through session field names
-  of the session explorer and brings the PostgreSQL connection pool to
-  existing configurations; the other ones come from the Debian package
-
-- Performance patches (from #98):
-  - Handler: `publishEvent` no longer sleeps 100 ms when its own message
-    was already processed (NoBroker), i.e. at nearly every login and
-    logout ([#105](https://github.com/guimard/llng-docker/issues/105))
-  - Portal: reading the persistent session at login no longer writes it
-    back ([#106](https://github.com/guimard/llng-docker/issues/106))
-  - `sendHtml` keeps the parsed templates (HTML::Template cache) instead of
-    parsing them at each request
+- cron-task: fix the session purge, broken since v2.23.4-8 (syslogd can't
+  start as `www-data` and S6 stopped the container). syslogd is removed, the
+  purge logs to stdout. Workaround for older images: the `-no-s6` variant
+- Sessions: [Web::Session](https://github.com/linagora/perl-Web-Session)
+  1.0.0 (Debian package) replaces the bundled Apache::Session::Browseable:
+  - its Web::Session-format modules (`PgJSON`, `Patroni`, `MySQLJSON`,
+    `Redis`, `SQLite`, `File`, `LDAP`, `Cassandra`) become aliases of
+    Web::Session: fixes the SQL injection through session field names in the
+    session explorer and brings the PostgreSQL connection pool to existing
+    configurations; the other modules come from the Debian package
+  - new configurations use `Web::Session::PgJSON` (`PG_SERVER`) and
+    `Web::Session::Redis` (`REDIS_SERVER`)
+  - new `/usr/share/docker-llng/convert-to-web-session` script to convert an
+    existing configuration (see the README of `base`)
+  - purge: clean `Web::Session::File` lock files; `--force` deletes corrupted
+    SQL and LDAP sessions
+- Performance patches:
+  - Handler: no more 100 ms sleep in `publishEvent` at login and logout
+    ([#105](https://github.com/guimard/llng-docker/issues/105))
+  - Portal: the persistent session is no longer rewritten at login
+    ([#106](https://github.com/guimard/llng-docker/issues/106))
+  - `sendHtml`: parsed templates are cached
     ([#107](https://github.com/guimard/llng-docker/issues/107))
-  - Local session cache: one read per tie, no read-then-remove before an
-    update ([#108](https://github.com/guimard/llng-docker/issues/108)), one
-    cache object per process and no lock-time read with a Null lock manager
-    ([#109](https://github.com/guimard/llng-docker/issues/109))
-  - OIDC userinfo: the response is JSON-encoded for its debug line only at
-    `logLevel = debug` (backport of upstream issue 3932,
-    [#110](https://github.com/guimard/llng-docker/issues/110))
+  - Local session cache: fewer reads
+    ([#108](https://github.com/guimard/llng-docker/issues/108),
+    [#109](https://github.com/guimard/llng-docker/issues/109))
+  - OIDC userinfo: debug JSON encoded only at `logLevel = debug` (upstream
+    issue 3932, [#110](https://github.com/guimard/llng-docker/issues/110))
 
 ## v2.23.4-11 _(2026-11-21)_
 
