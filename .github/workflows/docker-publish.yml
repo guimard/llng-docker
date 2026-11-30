@@ -16,6 +16,9 @@ on:
 permissions:
   contents: read
 
+# CI_RUNNER, set while self-hosted runners are up, routes the jobs to them.
+# The multi-platform builds of the tags stay on GitHub-hosted runners: QEMU
+# registers its binfmt handlers in the kernel of the host.
 jobs:
   test:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
