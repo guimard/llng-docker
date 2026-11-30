@@ -3,13 +3,13 @@ entries:
   lemonldap:
   - apiVersion: v2
     appVersion: 2.23.4-12
-    created: "2026-11-30T21:56:32.226862361Z"
+    created: "2026-11-30T23:02:21.385795635Z"
     dependencies:
     - name: commons
       repository: file://charts/commons
       version: 1.0.0
     description: A Helm chart for LemonLDAP::NG (manager, portal and maintenance cronjob)
-    digest: 15ad882e421e18219d8893b08a40d4e7dafd43a9f1271444ddb128b399a92ca3
+    digest: 2b05be719fea3b6b0c1b64330c13b314d3eeb76c501bb630eac59a9e5acb696c
     home: https://github.com/guimard/llng-docker
     icon: https://lemonldap-ng.org/images/llng_opengraph.png
     kubeVersion: '>=1.22'
@@ -26,7 +26,7 @@ entries:
     version: 2.23.4012
   - apiVersion: v2
     appVersion: 2.23.4-11
-    created: "2026-11-30T21:56:32.224585903Z"
+    created: "2026-11-30T23:02:21.38371584Z"
     dependencies:
     - name: commons
       repository: file://charts/commons
@@ -49,7 +49,7 @@ entries:
     version: 2.23.4011
   - apiVersion: v2
     appVersion: 2.23.4-10
-    created: "2026-11-30T21:56:32.223211157Z"
+    created: "2026-11-30T23:02:21.38238399Z"
     dependencies:
     - name: commons
       repository: file://charts/commons
@@ -72,7 +72,7 @@ entries:
     version: 2.23.4010
   - apiVersion: v2
     appVersion: 2.23.4-9
-    created: "2026-11-30T21:56:32.221837724Z"
+    created: "2026-11-30T23:02:21.38107852Z"
     dependencies:
     - name: commons
       repository: file://charts/commons
@@ -95,7 +95,7 @@ entries:
     version: 2.23.4009
   - apiVersion: v2
     appVersion: 2.23.4-8
-    created: "2026-11-30T21:56:32.220389428Z"
+    created: "2026-11-30T23:02:21.379743154Z"
     dependencies:
     - name: commons
       repository: file://charts/commons
@@ -118,7 +118,7 @@ entries:
     version: 2.23.4
   - apiVersion: v2
     appVersion: 2.23.3-3
-    created: "2026-11-30T21:56:32.218941264Z"
+    created: "2026-11-30T23:02:21.377777902Z"
     dependencies:
     - name: commons
       repository: file://charts/commons
@@ -141,7 +141,7 @@ entries:
     version: 2.23.3
   - apiVersion: v2
     appVersion: 2.23.2-1
-    created: "2026-11-30T21:56:32.216840267Z"
+    created: "2026-11-30T23:02:21.376296932Z"
     dependencies:
     - name: commons
       repository: file://charts/commons
@@ -164,7 +164,7 @@ entries:
     version: 2.23.2
   - apiVersion: v2
     appVersion: 2.23.0-2
-    created: "2026-11-30T21:56:32.215549877Z"
+    created: "2026-11-30T23:02:21.375071242Z"
     dependencies:
     - name: commons
       repository: file://charts/commons
@@ -208,4 +208,4 @@ entries:
     urls:
     - https://guimard.github.io/llng-docker/helm/latest/lemonldap-2.23.0-2.tgz
     version: 2.23.0-2
-generated: "2026-11-30T21:56:32.213974302Z"
+generated: "2026-11-30T23:02:21.373485386Z"
