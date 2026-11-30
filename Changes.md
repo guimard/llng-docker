@@ -6,7 +6,7 @@
   start as `www-data` and S6 stopped the container). syslogd is removed, the
   purge logs to stdout. Workaround for older images: the `-no-s6` variant
 - Sessions: [Web::Session](https://github.com/linagora/perl-Web-Session)
-  1.0.0 (Debian package) replaces the bundled Apache::Session::Browseable:
+  1.2.0 (Debian package) replaces the bundled Apache::Session::Browseable:
   - its Web::Session-format modules (`PgJSON`, `Patroni`, `MySQLJSON`,
     `Redis`, `SQLite`, `File`, `LDAP`, `Cassandra`) become aliases of
     Web::Session: fixes the SQL injection through session field names in the
