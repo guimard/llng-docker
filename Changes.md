@@ -1,5 +1,13 @@
 # LTS 2.21.x Changes
 
+## v2.21.6-15 _(unreleased)_
+
+- Portal OIDC: decode the form-urlencoded `client_id` and `client_secret` of
+  `client_secret_basic` (RFC 6749 section 2.3.1). Clients that encode `-`,
+  `_`, `.` or `~` (openid-client / oauth4webapi, so express-openid-connect and
+  ldap-rest; mod_auth_openidc) were unknown when their `client_id` contains
+  one of them. Fixed upstream in 2.23.0
+
 ## v2.21.6-14 _(2026-11-30)_
 
 - Web::Session 1.2.0
