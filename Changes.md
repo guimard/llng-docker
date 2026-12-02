@@ -1,6 +1,14 @@
 # Changes
 
-## v2.23.4-12 _(2026-12-30)_
+## v2.23.4-13 _(unreleased)_
+
+- Portal: with Choice, the JSON response of the login form (`GET /` with
+  `Accept: application/json`, or a failed login) lists the authentication
+  choices (`choiceParam`, `choices`: key, name, module, display, logo,
+  target, active), not only the token and the error code. Backport of the
+  Choice part of upstream MR 1198
+
+## v2.23.4-12 _(2026-11-30)_
 
 - cron-task: fix the session purge, broken since v2.23.4-8 (syslogd can't
   start as `www-data` and S6 stopped the container). syslogd is removed, the

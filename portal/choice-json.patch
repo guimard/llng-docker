@@ -1,0 +1,78 @@
+Choice: list the authentication choices in the JSON response of the login form
+Minimal backport of the Choice part of the JSON login contract (same field
+names: choiceParam, choices[].key/name/module/display/logo/target/active)
+Upstream: https://gitlab.ow2.org/lemonldap-ng/lemonldap-ng/-/merge_requests/1198
+
+diff -Nur a/usr/share/perl5/Lemonldap/NG/Portal/Lib/Choice.pm b/usr/share/perl5/Lemonldap/NG/Portal/Lib/Choice.pm
+--- a/usr/share/perl5/Lemonldap/NG/Portal/Lib/Choice.pm
++++ b/usr/share/perl5/Lemonldap/NG/Portal/Lib/Choice.pm
+@@ -293,6 +293,7 @@
+                 $self->logger->debug(
+                     "Display type $displayType for module $auth");
+                 $optionsLoop->{$displayType} = 1;
++                $optionsLoop->{displayType} = $displayType;
+                 my $logo = $_;
+ 
+                 my $foundLogo = 0;
+diff -Nur a/usr/share/perl5/Lemonldap/NG/Portal/Main/Run.pm b/usr/share/perl5/Lemonldap/NG/Portal/Main/Run.pm
+--- a/usr/share/perl5/Lemonldap/NG/Portal/Main/Run.pm
++++ b/usr/share/perl5/Lemonldap/NG/Portal/Main/Run.pm
+@@ -381,7 +381,11 @@
+             or $err eq PE_SESSIONNOTGRANTED
+             or $err eq PE_SESSIONEXPIRED )
+         {
+-            my $json = { result => 0, error => $err };
++            my $json = {
++                result => 0,
++                error  => $err,
++                ( $req->id ? () : $self->_jsonAuthChoices($req) ),
++            };
+             if ( $req->wantErrorRender ) {
+                 $json->{html} = $self->loadTemplate( $req, 'errormsg',
+                     params => { $self->getErrorTplParams($req) } );
+@@ -457,6 +461,45 @@
+ # Utilities
+ # ---------
+ 
++# Authentication choices displayed by the login form, for JSON clients
++sub _jsonAuthChoices {
++    my ( $self, $req ) = @_;
++    return unless ( $self->conf->{authentication} eq 'Choice' );
++
++    # _buildAuthLoop() sets the request error on invalid choices
++    my $err      = $req->error;
++    my $authLoop = $self->_buildAuthLoop($req) || [];
++    $req->error($err);
++
++    return (
++        choiceParam => $self->conf->{authChoiceParam},
++        choices     => [
++            map {
++                +{
++                    key     => $_->{key},
++                    name    => $_->{name} =~ s/^\s+//r,
++                    module  => $_->{module},
++                    display => $_->{displayType},
++                    logo    => URI->new_abs(
++                        $self->staticPrefix
++                          . '/common/modules/'
++                          . $_->{logoFile},
++                        $req->portal
++                    )->as_string,
++
++                    # The URL of the choice, or "#" appended when it has none
++                    target => (
++                          $_->{url} =~ /#$/
++                        ? $req->portal
++                        : $_->{url}
++                    ),
++                    active => ( $_->{ACTIVE_FORM} ? JSON::true : JSON::false ),
++                }
++            } @$authLoop
++        ],
++    );
++}
++
+ sub doPE {
+     my ( $self, $req, $res ) = @_;
+     return $self->do( $req, [ [ returnPE => $res ] ] );
