@@ -22,8 +22,8 @@
  
      # Force deletion of corrupted sessions for DBI backend
      if ( $options->{backend} =~
--/^Apache::Session::(?:Browseable::)?(MySQL|Postgres|DBI|Oracle|Informix|MySQLJSON|PgHstore|PgJSON|SQLLite|Sybase)$/i
-+/^(?:Apache::Session::(?:Browseable::)?|Web::Session::)(MySQL|Postgres|DBI|Oracle|Informix|MySQLJSON|MariaDBJSON|MariaDB|PgHstore|PgJSON|Patroni|SQLite|SQLLite|Sybase)$/i
+-/^Apache::Session::(?:Browseable::)?(MySQL|Postgres|DBI|Oracle|Informix|MySQLJSON|MariaDBJSON|PgHstore|PgJSON|Patroni|SQLite|Sybase)$/i
++/^(?:Apache::Session::(?:Browseable::)?|Web::Session::)(MySQL|Postgres|DBI|Oracle|Informix|MySQLJSON|MariaDBJSON|PgHstore|PgJSON|Patroni|SQLite|Sybase)$/i
          and $self->force )
      {
          my $dbi = DBI->connect_cached( $options->{DataSource},

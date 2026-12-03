@@ -32,20 +32,12 @@ COPY *.patch /
 RUN set -e && for p in \
 	bootstrap5.patch \
 	crowdsec-stats.patch \
-	2.23.3.patch \
-	2.23.4.patch \
-	autocomplete.patch \
 	manager-api-204.patch \
-	manager-api-conf-metadata.patch \
 	manager-api-oidc-op.patch \
 	auto-cfglog.patch \
 	samlStrictIdpSelection.patch \
 	saml-idp-api.patch \
-	manager-api-plugin-attributes.patch \
-	manager-api-casapp-defaults.patch \
-	manager-api-cas-srv.patch \
 	cas-srv-options.patch \
-	session-explorer-regexp.patch \
     ; do echo patch $p && patch -p1 < $p || exit 1; done && \
     rm -f *.patch && \
     find /usr/share/perl5/Lemonldap -name '*.orig' -delete && \
@@ -53,13 +45,9 @@ RUN set -e && for p in \
         /usr/share/perl5/Lemonldap/NG/Common/Conf/Constants.pm && \
     perl -i -pe 's/__DNSDOMAIN__/example.com/g; s#__CACHEDIR__#/var/cache/lemonldap-ng#g; s#__SESSIONDIR__#/var/lib/lemonldap-ng/sessions#g; s#__PSESSIONDIR__#/var/lib/lemonldap-ng/psessions#g; s#__NOTIFICATIONDIR__#/var/lib/lemonldap-ng/notifications#g;' /var/lib/lemonldap-ng/conf/lmConf-1.json
 
-# Installed after the patches: installing a plugin rebuilds the manager files
-# (store trigger), which the patches expect pristine
-RUN apt-get -y update && \
-    apt-get -y --no-install-recommends install \
-      linagora-lemonldap-ng-plugin-new-manager && \
-    apt-get clean && rm -rf /var/lib/apt/lists/*
-
+# 2.24 ships the new manager upstream: the Linagora new-manager plugin is not
+# installed (it conflicts with liblemonldap-ng-manager-perl on
+# /usr/share/lemonldap-ng/manager/htdocs/static/new/attributes-ui.json).
 COPY install /
 
 RUN echo "Regenerating manager files (plugins installed in portal image)" && \

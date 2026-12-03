@@ -1,5 +1,34 @@
 # Changes
 
+## dev branch _(upstream v2.24)_
+
+- New `dev` branch: the images are built from Debian packages compiled from
+  the upstream LemonLDAP::NG `v2.24` branch (`make debian-packages`) instead
+  of the Debian packages. The packages are built once in a dedicated pod
+  (`llng-packages/`), uploaded as a CI artifact and installed from a local
+  APT repository in `base`/`base-no-s6` (see `DEV.md`).
+- The packages are versioned `2.24.0~dev-1` (pre-release of the unreleased
+  2.24.0, sorting before the future `2.24.0-1`), not `2.23.4-1+dev`.
+  Requires `linagora-lemonldap-ng-store` 0.7.4 or later (accepts
+  `liblemonldap-ng-common-perl (<< 2.25.0~)`).
+- Only `dev` image tags are published: `dev`, `dev-no-s6`, `dev-hiperf`,
+  `dev-no-s6-hiperf` and `dev-non-root`. No `latest`, no dated tag, no
+  version tag and no Helm chart.
+- Patches removed because they are upstream in 2.24: `2.23.3`, `2.23.4`,
+  `publish-event-own-message`, `sendhtml-template-cache`,
+  `session-cache-one-read`, `session-cache-per-process`,
+  `crowdsec-onreload`, `adminlogout-hashed`, `ldap-filter-escape`, `ppolicy`,
+  `oidc-rfc-compliance`, `persistent-session-read-only`,
+  `1155-oidc-offline-token-exchange`, `userinfo-debug-encode`,
+  `autocomplete`, `manager-api-conf-metadata`,
+  `manager-api-plugin-attributes`, `manager-api-casapp-defaults`,
+  `manager-api-cas-srv`, `session-explorer-regexp`. `web-session`,
+  `bootstrap5` and `saml-idp-api` are rebased on 2.24.
+  `msg-broker-pg` is disabled pending a rebase on the rewritten `Pg.pm`.
+- The `linagora-lemonldap-ng-plugin-new-manager` plugin is not installed:
+  2.24 ships the new manager upstream and the plugin conflicts with
+  `liblemonldap-ng-manager-perl` on `attributes-ui.json`.
+
 ## v2.23.4-13 _(2026-12-05)_
 
 - Portal: with Choice, the JSON response of the login form (`GET /` with

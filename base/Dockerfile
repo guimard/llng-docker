@@ -35,7 +35,7 @@ RUN apt-get install -y zip && cd /tmp && unzip master.zip
 FROM debian-backports-updated-with-s6
 
 ENV DEBIAN_VERSION="trixie"
-ENV LLNGDIST="/trixie-backports"
+ENV LLNGDIST=""
 
 LABEL maintainer="Yadd yadd@debian.org>" \
       name="yadd/lemonldap-ng-base" \
@@ -90,6 +90,31 @@ ENV S6_CMD_WAIT_FOR_SERVICES_MAXTIME=0 \
 
 COPY *.patch /
 
+# Development branch: LemonLDAP::NG packages built from the upstream branch
+# by ./build-llng-packages. A local APT repository is kept in the image so
+# that the child images (portal, manager, ...) install the same packages.
+# The pin makes apt prefer it over Debian's +deb13uN rebuilds.
+COPY llng-debs/ /usr/share/llng-debs/
+RUN set -e && \
+    test -n "$(ls /usr/share/llng-debs/*.deb 2>/dev/null)" || \
+      { echo "llng-debs/ is empty: run ./build-llng-packages first" >&2; exit 1; } && \
+    apt-get update && \
+    apt-get -y --no-install-recommends install apt-utils && \
+    cd /usr/share/llng-debs && \
+    apt-ftparchive packages . > Packages && \
+    gzip -kf Packages && \
+    apt-ftparchive \
+      -o APT::FTPArchive::Release::Origin=LLNG-dev \
+      -o APT::FTPArchive::Release::Label=LLNG-dev \
+      -o APT::FTPArchive::Release::Suite=dev \
+      -o APT::FTPArchive::Release::Codename=dev \
+      release . > Release && \
+    echo "deb [trusted=yes] file:/usr/share/llng-debs ./" \
+      > /etc/apt/sources.list.d/llng-dev.list && \
+    printf 'Package: *\nPin: release o=LLNG-dev\nPin-Priority: 1001\n' \
+      > /etc/apt/preferences.d/llng-dev && \
+    apt-get update
+
 # Web::Session (fork of Apache::Session::Browseable), Debian package of its
 # GitHub release
 ARG WEB_SESSION_VERSION=1.2.0
@@ -125,14 +150,9 @@ RUN echo "# Install packages from ${DEBIAN_VERSION} (${LLNGDIST})" && \
     chmod 640 /etc/lemonldap-ng/lemonldap-ng.ini && \
     perl -000 -MJSON -i -ne '$_=JSON::from_json($_);$_->{reloadUrls}={};print JSON->new->pretty->canonical->encode($_)' /var/lib/lemonldap-ng/conf/lmConf-1.json && \
     perl -i -pe 's/\r//g' /usr/share/perl5/Lemonldap/NG/Common/Conf/DefaultValues.pm && \
-    echo "#patch 2.23.3.patch" && patch -p1 <2.23.3.patch && \
-    echo "#patch 2.23.4.patch" && patch -p1 <2.23.4.patch && \
-    echo "#patch msg-broker-pg.patch" && patch -p1 <msg-broker-pg.patch && \
+    # The template/session-cache patches are upstream in 2.24, and
+    # msg-broker-pg.patch needs a rebase on the rewritten Pg.pm (see DEV.md).
     echo "#patch web-session.patch" && patch -p1 <web-session.patch && \
-    echo "#patch publish-event-own-message.patch" && patch -p1 <publish-event-own-message.patch && \
-    echo "#patch sendhtml-template-cache.patch" && patch -p1 <sendhtml-template-cache.patch && \
-    echo "#patch session-cache-one-read.patch" && patch -p1 <session-cache-one-read.patch && \
-    echo "#patch session-cache-per-process.patch" && patch -p1 <session-cache-per-process.patch && \
     echo rm -f *.patch && \
     cd /usr/bin && \
     perl -i -pe 's/bootstrap/bootstrap5/;s/"portalSkinBackground"\s*:\s*"[^"]+"/"portalSkinBackground":""/' /var/lib/lemonldap-ng/conf/lmConf-1.json && \

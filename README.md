@@ -32,6 +32,11 @@ last published version.
 You can also use [dev](./dev) to build an image using the upstream repository.
 Set `BRANCH` to choose the upstream branch to clone.
 
+The `dev` **branch** (not the `dev/` image) goes further: it builds every
+image from Debian packages compiled from the upstream `v2.24` branch. It
+publishes only `dev` tags (with the usual suffixes) and no Helm chart. See
+[DEV.md](./DEV.md).
+
 ## Kubernetes: Helm chart
 
 A Helm chart is available in [`helm/`](./helm) and published on GitHub Pages at

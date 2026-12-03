@@ -29,16 +29,38 @@ inputs:
     required: false
     default: no
     description: Publish a non-root
+  TAG_STYLE:
+    required: false
+    default: release
+    description: 'Tag scheme: "release" (latest/version/date) or "dev" (dev tag only)'
+  SOURCE_TAG:
+    required: false
+    default: latest
+    description: 'Tag of the BASE/PORTALBASE images to build from'
+  LLNG_DEBS:
+    required: false
+    default: 'no'
+    description: 'Download the llng-debs artifact into DIRNAME/llng-debs'
+  LLNG_DEBS_ARTIFACT:
+    required: false
+    default: llng-debs
+    description: 'Name of the LLNG packages artifact'
 
 runs:
   using: "composite"
   steps:
+      - name: Download LLNG Debian packages
+        if: inputs.LLNG_DEBS == 'yes'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.LLNG_DEBS_ARTIFACT }}
+          path: ${{ inputs.DIRNAME }}/llng-debs
       - name: Get current date
         id: date
         shell: bash
         run: echo "date=$(date +%Y-%m-%d)" >> $GITHUB_OUTPUT
       - name: Set up QEMU
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && inputs.TAG_STYLE != 'dev'
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -62,7 +84,9 @@ runs:
         id: platforms
         shell: bash
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+          if [[ "${{ inputs.TAG_STYLE }}" == "dev" ]]; then
+            echo "platforms=linux/amd64" >> $GITHUB_OUTPUT
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
             echo "platforms=linux/amd64,linux/arm64,linux/arm/v7,linux/s390x" >> $GITHUB_OUTPUT
           else
             echo "platforms=linux/amd64" >> $GITHUB_OUTPUT
@@ -76,13 +100,16 @@ runs:
         id: gentags
         shell: bash
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            TAGS="${{ inputs.DOCKER_IMAGE }}:latest${{ inputs.IMAGE_SUFFIX }}${{ inputs.IMAGE_SUFFIX2 }}"
-            TAGS+=$'\n'"${{ inputs.DOCKER_IMAGE }}:${{ steps.setversion.outputs.version }}${{ inputs.IMAGE_SUFFIX }}${{ inputs.IMAGE_SUFFIX2 }}"
-            TAGS+=$'\n'"${{ inputs.DOCKER_IMAGE }}:${{ steps.setversion.outputs.version }}-${{ env.DEBIANRELEASE }}${{ inputs.IMAGE_SUFFIX }}${{ inputs.IMAGE_SUFFIX2 }}"
+          SUFFIX="${{ inputs.IMAGE_SUFFIX }}${{ inputs.IMAGE_SUFFIX2 }}"
+          if [[ "${{ inputs.TAG_STYLE }}" == "dev" ]]; then
+            TAGS="${{ inputs.DOCKER_IMAGE }}:dev${SUFFIX}"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAGS="${{ inputs.DOCKER_IMAGE }}:latest${SUFFIX}"
+            TAGS+=$'\n'"${{ inputs.DOCKER_IMAGE }}:${{ steps.setversion.outputs.version }}${SUFFIX}"
+            TAGS+=$'\n'"${{ inputs.DOCKER_IMAGE }}:${{ steps.setversion.outputs.version }}-${{ env.DEBIANRELEASE }}${SUFFIX}"
           else
-            TAGS="${{ inputs.DOCKER_IMAGE }}:latest${{ inputs.IMAGE_SUFFIX }}${{ inputs.IMAGE_SUFFIX2 }}"
-            TAGS+=$'\n'"${{ inputs.DOCKER_IMAGE }}:${{ steps.date.outputs.date }}${{ inputs.IMAGE_SUFFIX }}${{ inputs.IMAGE_SUFFIX2 }}"
+            TAGS="${{ inputs.DOCKER_IMAGE }}:latest${SUFFIX}"
+            TAGS+=$'\n'"${{ inputs.DOCKER_IMAGE }}:${{ steps.date.outputs.date }}${SUFFIX}"
           fi
 
           echo "tags<<EOF" >> $GITHUB_OUTPUT
@@ -93,7 +120,9 @@ runs:
         if: inputs.NON_ROOT == 'yes'
         shell: bash
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+          if [[ "${{ inputs.TAG_STYLE }}" == "dev" ]]; then
+            TAGS="${{ inputs.DOCKER_IMAGE }}:dev-non-root"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAGS="${{ inputs.DOCKER_IMAGE }}:latest-non-root"
             TAGS+=$'\n'"${{ inputs.DOCKER_IMAGE }}:${{ steps.setversion.outputs.version }}-non-root"
             TAGS+=$'\n'"${{ inputs.DOCKER_IMAGE }}:${{ steps.setversion.outputs.version }}-${{ env.DEBIANRELEASE }}-non-root"
@@ -110,8 +139,8 @@ runs:
         with:
           context: ${{ inputs.DIRNAME }}
           build-args: |
-            BASE=yadd/lemonldap-ng-base:latest${{ inputs.IMAGE_SUFFIX }}
-            PORTALBASE=yadd/lemonldap-ng-portal:latest${{ inputs.IMAGE_SUFFIX }}
+            BASE=yadd/lemonldap-ng-base:${{ inputs.SOURCE_TAG }}${{ inputs.IMAGE_SUFFIX }}
+            PORTALBASE=yadd/lemonldap-ng-portal:${{ inputs.SOURCE_TAG }}${{ inputs.IMAGE_SUFFIX }}
           platforms: ${{ steps.platforms.outputs.platforms }}
           push: true
           tags: ${{ steps.gentags.outputs.tags }}
@@ -121,7 +150,7 @@ runs:
         with:
           context: no-root
           build-args: |
-            IMAGE=${{ inputs.DOCKER_IMAGE }}:latest${{ inputs.IMAGE_SUFFIX }}${{ inputs.IMAGE_SUFFIX2 }}
+            IMAGE=${{ inputs.DOCKER_IMAGE }}:${{ inputs.SOURCE_TAG }}${{ inputs.IMAGE_SUFFIX }}${{ inputs.IMAGE_SUFFIX2 }}
           platforms: ${{ steps.platforms.outputs.platforms }}
           push: true
           tags: ${{ steps.gentagsnonroot.outputs.tags }}

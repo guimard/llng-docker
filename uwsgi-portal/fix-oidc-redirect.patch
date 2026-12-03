@@ -1,16 +1,20 @@
---- a/usr/share/perl5/Lemonldap/NG/Portal/Issuer/OpenIDConnect.pm
-+++ b/usr/share/perl5/Lemonldap/NG/Portal/Issuer/OpenIDConnect.pm
-@@ -316,6 +316,13 @@ sub run {
-         }
-     }
- 
-+    unless ($path) {
-+        $self->logger->warn( "Direct access to /oauth2"
-+              . ( $req->env->{REFERER} ? " ($req->{env}->{REFERER})" : '' ) );
+--- a/usr/share/perl5/Lemonldap/NG/Portal/Issuer/OpenIDConnect.pm	2026-12-04 20:49:30.331705859 +0100
++++ b/usr/share/perl5/Lemonldap/NG/Portal/Issuer/OpenIDConnect.pm	2026-12-04 20:49:30.344709775 +0100
+@@ -12,6 +12,7 @@
+   PE_OK
+   PE_DONE
+   PE_ERROR
++  PE_REDIRECT
+   PE_CONFIRM
+   PE_LOGOUT_OK
+   PE_PASSWORD_OK
+@@ -320,7 +321,8 @@
+     unless ($path) {
+         $self->logger->warn( "Direct access to /oauth2"
+               . ( $req->env->{REFERER} ? " ($req->{env}->{REFERER})" : '' ) );
+-        return PE_OK;
 +        $req->urldc( $self->conf->{portal} . '?cancel=1' );
 +        return PE_REDIRECT;
-+    }
-+
+     }
+ 
      $self->logger->error(
-         $path
-         ? "Unknown OIDC endpoint: $path, skipping"

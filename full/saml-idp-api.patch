@@ -473,14 +473,6 @@ new file mode 100644
              return { res => "ko", msg => "Exported attribute $_ has no name" }
                unless ( defined $attrs->{$_}->{name} );
              my $mandatory    = 0;
-@@ -363,7 +368,7 @@ sub _readSamlSpExportedAttributes {
-                     res => "ko",
-                     msg => "Exported attribute $_ format does not exist."
-                   }
--                  unless ( length( grep { /^$format$/ } @{$allowedFormats} ) );
-+                  unless ( grep { $_ eq $format } @{$allowedFormats} );
-             }
- 
              $friendlyName = $attrs->{$_}->{friendlyName}
 --- a/usr/share/perl5/Lemonldap/NG/Manager/Build/OpenApi.pm
 +++ b/usr/share/perl5/Lemonldap/NG/Manager/Build/OpenApi.pm
