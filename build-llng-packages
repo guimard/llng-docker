@@ -1,0 +1,64 @@
+#!/bin/bash
+#
+# Build the LemonLDAP::NG Debian packages from an upstream branch, for the
+# "dev" Docker branch. The packages are written to ./llng-debs and then
+# installed by base/ and base-no-s6/ from a local APT repository.
+#
+# Usage:
+#   ./build-llng-packages
+#   LLNG_SRC=~/dev/lemonldap ./build-llng-packages
+#   BRANCH=v2.24 VERSION_SUFFIX=~dev20261204 ./build-llng-packages
+#
+# Variables:
+#   BRANCH          upstream branch to build          (default: v2.24)
+#   LLNG_API        GitLab archive API URL            (default: project 181)
+#   LLNG_SRC        local checkout to export instead of downloading
+#   OUT             output directory                  (default: llng-debs)
+#   LLNG_VERSION    target upstream version           (default: 2.24.0)
+#   VERSION_SUFFIX  appended to the upstream version  (default: ~devYYYYMMDD;
+#                   set to empty to build the final version)
+#
+# The GitLab web/git endpoints answer 403 to non-browser clients (Anubis),
+# but the API archive endpoint works, so it is the default source.
+#
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+BRANCH="${BRANCH:-v2.24}"
+LLNG_API="${LLNG_API:-https://gitlab.ow2.org/api/v4/projects/181/repository/archive.tar.gz}"
+LLNG_SRC="${LLNG_SRC:-}"
+OUT="${OUT:-llng-debs}"
+LLNG_VERSION="${LLNG_VERSION:-2.24.0}"
+VERSION_SUFFIX="${VERSION_SUFFIX-~dev$(date +%Y%m%d)}"
+
+echo "==> Building the package pod"
+docker build -t llng-packages-builder "$here/llng-packages"
+
+src="$(mktemp -d)"
+trap 'rm -rf "$src"' EXIT
+
+if [ -n "$LLNG_SRC" ]; then
+	echo "==> Exporting $LLNG_SRC ($BRANCH)"
+	git -C "$LLNG_SRC" archive "$BRANCH" | tar -x -C "$src"
+else
+	echo "==> Downloading $LLNG_API?sha=$BRANCH"
+	curl -fsSL "$LLNG_API?sha=$BRANCH" |
+		tar -xzf - --strip-components=1 -C "$src"
+fi
+
+rm -rf "$OUT"
+mkdir -p "$OUT"
+
+echo "==> Building the Debian packages"
+docker run --rm \
+	--user "$(id -u):$(id -g)" \
+	-e HOME=/tmp \
+	-v "$src:/src:ro" \
+	-v "$(cd "$OUT" && pwd):/out" \
+	-e LLNG_VERSION="$LLNG_VERSION" \
+	-e VERSION_SUFFIX="$VERSION_SUFFIX" \
+	llng-packages-builder
+
+echo
+echo "==> Packages in $OUT:"
+ls -l "$OUT"

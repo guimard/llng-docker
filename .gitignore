@@ -1,0 +1,4 @@
+# Debian packages built from the upstream branch by ./build-llng-packages
+llng-debs/*.deb
+base/llng-debs/*.deb
+base-no-s6/llng-debs/*.deb

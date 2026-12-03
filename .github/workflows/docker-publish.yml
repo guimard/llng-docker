@@ -1,67 +1,75 @@
-name: Build and Publish Docker Images
+name: Build and Publish Dev Docker Images
+
+# Dev branch: the LemonLDAP::NG packages are built from the upstream branch
+# (see build-llng-packages) and passed to the image jobs as an artifact.
+# Only `dev` image tags (with the usual suffixes) are published: no `latest`,
+# no date tag, no version tag and no Helm chart.
+#
+# The release pipeline lives in the same file on master/lts-2.21; this copy is
+# branch-specific and is not meant to be merged back.
 
 env:
-  VERSION: 2.23.4
+  # Informational only: dev images are always tagged `dev`. The packages built
+  # by the pod are the 2.24.0~dev-1 pre-release.
+  VERSION: 2.24.0
+  DOCKERREVISION: 0
   PGVERSION: 17
   DEBIANRELEASE: trixie
-  DOCKERREVISION: 13
+  LLNG_BRANCH: v2.24
 
 on:
   push:
-    branches: [master]
-    tags:
-      - 'v*'
+    branches: [dev]
+  workflow_dispatch:
 
-# Read-only token by default; a job that writes (publish-helm) asks for more.
 permissions:
   contents: read
 
-# CI_RUNNER, set while self-hosted runners are up, routes the jobs to them.
-# The multi-platform builds of the tags stay on GitHub-hosted runners: QEMU
-# registers its binfmt handlers in the kernel of the host.
 jobs:
-  # Gate for version tags: the images and the Helm chart are versioned from
-  # VERSION-DOCKERREVISION below, NOT from the git tag name. Refuse to run the
-  # whole pipeline if a pushed tag `vX.Y.Z-N` does not match that env, so a
-  # release tag can never disagree with what is actually built and published.
-  # The job always runs (only the check step is tag-gated), so branch builds
-  # pass it as a no-op; `test` depends on it, and every other job depends on
-  # `test`, so a mismatch blocks everything.
-  check-tag:
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Tag must equal v${VERSION}-${DOCKERREVISION}
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          expected="${VERSION}-${DOCKERREVISION}"
-          got="${GITHUB_REF_NAME#v}"
-          if [ "$got" != "$expected" ]; then
-            echo "::error::Tag '${GITHUB_REF_NAME}' does not match VERSION-DOCKERREVISION." \
-                 "Expected 'v${expected}'. Update env in" \
-                 ".github/workflows/docker-publish.yml (VERSION / DOCKERREVISION) or retag."
-            exit 1
-          fi
-          echo "Tag '${GITHUB_REF_NAME}' matches VERSION-DOCKERREVISION (${expected})."
-
-  test:
-    needs: check-tag
+  # Build the .deb files once and hand them to every image job. The pod is a
+  # plain Debian container (llng-packages/), so it can also be run locally
+  # with ./build-llng-packages.
+  build-llng-packages:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Fail fast if the release bump forgot the Helm chart (helm/Chart.yaml,
-      # helm/values.yaml, helm/README.md must match VERSION-DOCKERREVISION).
-      # Use ./bump-version to change the version everywhere at once.
-      - name: Check Helm chart versions
-        run: ./.github/helm-version.sh --check
+      - name: Build the LemonLDAP::NG Debian packages
+        run: ./build-llng-packages
+        env:
+          BRANCH: ${{ env.LLNG_BRANCH }}
+          LLNG_VERSION: ${{ env.VERSION }}
+          VERSION_SUFFIX: ~dev
+      - name: Upload the Debian packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: llng-debs
+          path: llng-debs/*.deb
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    needs: build-llng-packages
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download the Debian packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: llng-debs
+          path: llng-debs
+      - name: Install the packages in the build contexts
+        run: |
+          mkdir -p base/llng-debs base-no-s6/llng-debs
+          cp llng-debs/*.deb base/llng-debs/
+          cp llng-debs/*.deb base-no-s6/llng-debs/
       - name: build_and_test
         run: ./build-all
-        env:
-          VERSION: ${{ env.VERSION }}-${{ env.DOCKERREVISION }}
 
   build-and-push-pg:
     needs: test
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,58 +80,14 @@ jobs:
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
           DOCKER_IMAGE: yadd/lemonldap-ng-pg-database
           DIRNAME: ./pg
-          SHORT_DESCRIPTION: 'PostgreSQL database ready to use for LemonLDAP::NG'
           VERSION: ${{ env.PGVERSION }}
-
-  build-and-push-base:
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    needs: test
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-base
-          DIRNAME: ./base
-          SHORT_DESCRIPTION: 'Base image for lemonldap-ng dockers'
-
-  build-and-push-portal:
-    needs: build-and-push-base
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-portal
-          DIRNAME: ./portal
-          SHORT_DESCRIPTION: 'LemonLDAP::NG Portal'
-
-  build-and-push-portal-hiperf:
-    needs: build-and-push-base
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-portal
-          DIRNAME: ./uwsgi-portal
-          IMAGE_SUFFIX2: "-hiperf"
+          TAG_STYLE: dev
+          SOURCE_TAG: dev
           SHORT_DESCRIPTION: no
 
   build-and-push-pubsub-server:
     needs: test
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -134,11 +98,13 @@ jobs:
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
           DOCKER_IMAGE: yadd/lemonldap-ng-pubsub-server
           DIRNAME: ./webpubsub
-          SHORT_DESCRIPTION: 'LemonLDAP::NG alternative pub/sub server'
+          TAG_STYLE: dev
+          SOURCE_TAG: dev
+          SHORT_DESCRIPTION: no
 
-  build-and-push-cron:
-    needs: build-and-push-base
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
+  build-and-push-base:
+    needs: test
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -147,88 +113,16 @@ jobs:
         with:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-cron
-          DIRNAME: ./cron
-          SHORT_DESCRIPTION: 'LemonLDAP::NG maintenance tasks runner'
-
-  build-and-push-cron-task:
-    needs: build-and-push-base
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-cron-task
-          DIRNAME: ./cron-task
-          SHORT_DESCRIPTION: 'LemonLDAP::NG maintenance tasks'
-
-  build-and-push-sessions-backup:
-    needs: build-and-push-base
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-sessions-backup
-          DIRNAME: ./sessions-backup
-          SHORT_DESCRIPTION: 'LemonLDAP::NG sessions backup task'
-
-  build-and-push-manager:
-    needs: build-and-push-base
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-manager
-          DIRNAME: ./manager
-          SHORT_DESCRIPTION: 'LemonLDAP::NG Manager'
-
-  build-and-push-full:
-    needs: build-and-push-portal
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-full
-          DIRNAME: ./full
-          SHORT_DESCRIPTION: LemonLDAP::NG Portal and Manager'
-
-  build-and-push-ssoaas-fastcgi-server:
-    needs: build-and-push-base
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-ssoaas-fastcgi-server
-          DIRNAME: ./ssoaas-fastcgi-server
-          SHORT_DESCRIPTION: 'LemonLDAP::NG SSOaaS FastCGI Server'
+          DOCKER_IMAGE: yadd/lemonldap-ng-base
+          DIRNAME: ./base
+          TAG_STYLE: dev
+          SOURCE_TAG: dev
+          LLNG_DEBS: yes
+          SHORT_DESCRIPTION: no
 
   build-and-push-base-no-s6:
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
     needs: test
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -240,11 +134,34 @@ jobs:
           DOCKER_IMAGE: yadd/lemonldap-ng-base
           DIRNAME: ./base-no-s6
           IMAGE_SUFFIX: "-no-s6"
+          TAG_STYLE: dev
+          SOURCE_TAG: dev
+          LLNG_DEBS: yes
           SHORT_DESCRIPTION: no
 
-  build-and-push-portal-no-s6:
-    needs: build-and-push-base-no-s6
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
+  # All images built from base/base-no-s6. `full` is separate because it is
+  # built from the portal image, which must be pushed first.
+  build-and-push-images:
+    needs: [build-and-push-base, build-and-push-base-no-s6]
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: portal, dir: portal, image: yadd/lemonldap-ng-portal, suffix: '', suffix2: '', non_root: no }
+          - { name: portal-hiperf, dir: uwsgi-portal, image: yadd/lemonldap-ng-portal, suffix: '', suffix2: '-hiperf', non_root: no }
+          - { name: manager, dir: manager, image: yadd/lemonldap-ng-manager, suffix: '', suffix2: '', non_root: no }
+          - { name: cron, dir: cron, image: yadd/lemonldap-ng-cron, suffix: '', suffix2: '', non_root: no }
+          - { name: cron-task, dir: cron-task, image: yadd/lemonldap-ng-cron-task, suffix: '', suffix2: '', non_root: no }
+          - { name: sessions-backup, dir: sessions-backup, image: yadd/lemonldap-ng-sessions-backup, suffix: '', suffix2: '', non_root: no }
+          - { name: ssoaas, dir: ssoaas-fastcgi-server, image: yadd/lemonldap-ng-ssoaas-fastcgi-server, suffix: '', suffix2: '', non_root: no }
+          - { name: portal-no-s6, dir: portal, image: yadd/lemonldap-ng-portal, suffix: '-no-s6', suffix2: '', non_root: no }
+          - { name: portal-hiperf-no-s6, dir: uwsgi-portal, image: yadd/lemonldap-ng-portal, suffix: '-no-s6', suffix2: '-hiperf', non_root: yes }
+          - { name: manager-no-s6, dir: manager, image: yadd/lemonldap-ng-manager, suffix: '-no-s6', suffix2: '', non_root: yes }
+          - { name: cron-no-s6, dir: cron, image: yadd/lemonldap-ng-cron, suffix: '-no-s6', suffix2: '', non_root: yes }
+          - { name: cron-task-no-s6, dir: cron-task, image: yadd/lemonldap-ng-cron-task, suffix: '-no-s6', suffix2: '', non_root: yes }
+          - { name: sessions-backup-no-s6, dir: sessions-backup, image: yadd/lemonldap-ng-sessions-backup, suffix: '-no-s6', suffix2: '', non_root: yes }
+          - { name: ssoaas-no-s6, dir: ssoaas-fastcgi-server, image: yadd/lemonldap-ng-ssoaas-fastcgi-server, suffix: '-no-s6', suffix2: '', non_root: yes }
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -253,100 +170,24 @@ jobs:
         with:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-portal
-          DIRNAME: ./portal
-          IMAGE_SUFFIX: "-no-s6"
+          DOCKER_IMAGE: ${{ matrix.image }}
+          DIRNAME: ./${{ matrix.dir }}
+          IMAGE_SUFFIX: ${{ matrix.suffix }}
+          IMAGE_SUFFIX2: ${{ matrix.suffix2 }}
+          NON_ROOT: ${{ matrix.non_root }}
+          TAG_STYLE: dev
+          SOURCE_TAG: dev
           SHORT_DESCRIPTION: no
 
-  build-and-push-portal-hiperf-no-s6:
-    needs: build-and-push-base-no-s6
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-portal
-          DIRNAME: ./uwsgi-portal
-          IMAGE_SUFFIX: "-no-s6"
-          IMAGE_SUFFIX2: "-hiperf"
-          SHORT_DESCRIPTION: no
-          NON_ROOT: yes
-
-  build-and-push-cron-no-s6:
-    needs: build-and-push-base-no-s6
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-cron
-          DIRNAME: ./cron
-          IMAGE_SUFFIX: "-no-s6"
-          SHORT_DESCRIPTION: no
-          NON_ROOT: yes
-
-  build-and-push-cron-task-no-s6:
-    needs: build-and-push-base-no-s6
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-cron-task
-          DIRNAME: ./cron-task
-          IMAGE_SUFFIX: "-no-s6"
-          SHORT_DESCRIPTION: no
-          NON_ROOT: yes
-
-  build-and-push-sessions-backup-no-s6:
-    needs: build-and-push-base-no-s6
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-sessions-backup
-          DIRNAME: ./sessions-backup
-          IMAGE_SUFFIX: "-no-s6"
-          SHORT_DESCRIPTION: no
-          NON_ROOT: yes
-
-  build-and-push-manager-no-s6:
-    needs: build-and-push-base-no-s6
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-manager
-          DIRNAME: ./manager
-          IMAGE_SUFFIX: "-no-s6"
-          SHORT_DESCRIPTION: no
-          NON_ROOT: yes
-
-  build-and-push-full-no-s6:
-    needs: build-and-push-portal-no-s6
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
+  build-and-push-full:
+    needs: build-and-push-images
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: full, suffix: '', non_root: no }
+          - { name: full-no-s6, suffix: '-no-s6', non_root: yes }
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -357,132 +198,8 @@ jobs:
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
           DOCKER_IMAGE: yadd/lemonldap-ng-full
           DIRNAME: ./full
-          IMAGE_SUFFIX: "-no-s6"
+          IMAGE_SUFFIX: ${{ matrix.suffix }}
+          NON_ROOT: ${{ matrix.non_root }}
+          TAG_STYLE: dev
+          SOURCE_TAG: dev
           SHORT_DESCRIPTION: no
-          NON_ROOT: yes
-
-  build-and-push-ssoaas-fastcgi-server-no-s6:
-    needs: build-and-push-base-no-s6
-    runs-on: ${{ !startsWith(github.ref, 'refs/tags/') && vars.CI_RUNNER || 'ubuntu-latest' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Common setup
-        uses: ./.github/actions/docker-common
-        with:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-          DOCKER_IMAGE: yadd/lemonldap-ng-ssoaas-fastcgi-server
-          DIRNAME: ./ssoaas-fastcgi-server
-          IMAGE_SUFFIX: "-no-s6"
-          SHORT_DESCRIPTION: no
-          NON_ROOT: yes
-
-  # Package and publish the Helm chart AFTER the images the chart uses have been
-  # built and pushed (they take ~40 min), so the chart never references an image
-  # tag that does not exist yet. Runs on version tags only and publishes to
-  # https://guimard.github.io/llng-docker/helm/<CHANNEL> (gh-pages branch).
-  # For the future lts-2.21 branch, only CHANNEL needs to change to "lts-2.21".
-  publish-helm:
-    needs:
-      - build-and-push-manager-no-s6
-      - build-and-push-portal-hiperf-no-s6
-      - build-and-push-cron-task-no-s6
-    if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
-    # Serialize gh-pages publishing repo-wide (same group string on every branch,
-    # e.g. the lts-2.21 copy) so two channels tagged at once don't race.
-    concurrency:
-      group: helm-gh-pages-publish
-      cancel-in-progress: false
-    permissions:
-      contents: write
-    env:
-      CHANNEL: latest
-      PAGES_URL: https://guimard.github.io/llng-docker
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Helm
-        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
-        with:
-          version: v3.14.4
-
-      - name: Compute version from workflow env
-        id: v
-        # Image tags come from docker-common as VERSION-DOCKERREVISION, NOT from
-        # the git tag name (a tag can be re-cut without bumping the revision).
-        # Derive the chart from the SAME env so it always references images that
-        # actually exist (see .github/helm-version.sh):
-        #   version       = X.Y.Z-N            -> appVersion + image tags
-        #   chart_version = X.Y.(Z*1000 + N)   -> clean, increasing SemVer, no --devel
-        run: ./.github/helm-version.sh >> "$GITHUB_OUTPUT"
-
-      - name: Align chart image tags with the release
-        env:
-          VERSION: ${{ steps.v.outputs.version }}
-        # yq (mikefarah) is preinstalled on ubuntu-latest runners.
-        run: |
-          yq -i ".manager.image.tag = \"${VERSION}-no-s6\""        helm/values.yaml
-          yq -i ".portal.image.tag  = \"${VERSION}-no-s6-hiperf\"" helm/values.yaml
-          yq -i ".cronjob.image.tag = \"${VERSION}-no-s6\""        helm/values.yaml
-
-      - name: Package chart
-        run: |
-          helm dependency build helm
-          mkdir -p .cr-release-packages
-          helm package helm \
-            --version "${{ steps.v.outputs.chart_version }}" \
-            --app-version "${{ steps.v.outputs.version }}" \
-            --destination .cr-release-packages
-
-      - name: Publish to gh-pages
-        env:
-          VERSION: ${{ steps.v.outputs.version }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          DEST="helm/${CHANNEL}"
-          REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-
-          rm -rf gh-pages
-          if git ls-remote --exit-code --heads "$REMOTE" gh-pages >/dev/null 2>&1; then
-            git clone --branch gh-pages --single-branch "$REMOTE" gh-pages
-          else
-            git clone "$REMOTE" gh-pages
-            ( cd gh-pages && git checkout --orphan gh-pages && git rm -rf . >/dev/null 2>&1 || true )
-          fi
-
-          mkdir -p "gh-pages/${DEST}"
-          cp .cr-release-packages/*.tgz "gh-pages/${DEST}/"
-
-          if [ -f "gh-pages/${DEST}/index.yaml" ]; then
-            helm repo index "gh-pages/${DEST}" --url "${PAGES_URL}/${DEST}" --merge "gh-pages/${DEST}/index.yaml"
-          else
-            helm repo index "gh-pages/${DEST}" --url "${PAGES_URL}/${DEST}"
-          fi
-
-          cd gh-pages
-          git config user.name  "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "${DEST}"
-          if git diff --cached --quiet; then
-            echo "Nothing to publish."
-            exit 0
-          fi
-          git commit -m "helm: publish lemonldap ${VERSION} to ${CHANNEL}"
-
-          # Push with retry: a concurrent publish from another channel only
-          # advances the branch tip; our commit touches a distinct sub-dir
-          # (helm/${CHANNEL}) so rebasing onto the new tip is conflict-free.
-          for attempt in 1 2 3 4 5; do
-            if git push origin HEAD:gh-pages; then
-              echo "published"; exit 0
-            fi
-            echo "push rejected (attempt ${attempt}), syncing with origin/gh-pages"
-            git fetch origin gh-pages
-            git rebase origin/gh-pages || { git rebase --abort; exit 1; }
-          done
-          echo "could not push after retries" >&2
-          exit 1

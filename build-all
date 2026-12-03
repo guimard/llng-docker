@@ -5,6 +5,15 @@ set -e
 LIST=${LIST:-pg base manager portal uwsgi-portal full ssoaas-fastcgi-server cron cron-task sessions-backup webpubsub}
 #LIST=${LIST:-pg base portal uwsgi-portal manager full ssoaas-fastcgi-server cron dev}
 
+# On the dev branch, base/ and base-no-s6/ install the LemonLDAP::NG
+# packages built from the upstream branch. Build them on demand; CI
+# downloads the artifact instead, so this is a no-op there.
+if echo " $LIST " | grep -q " base " && ! ls base/llng-debs/*.deb >/dev/null 2>&1; then
+	./build-llng-packages
+	cp llng-debs/*.deb base/llng-debs/
+	cp llng-debs/*.deb base-no-s6/llng-debs/
+fi
+
 if test "$DEBUG" != "yes"; then
 	if test "$(cd base && md5sum *.patch|sort)" != "$(cd base-no-s6 && md5sum *.patch|sort)"; then
 		echo "Base patches differ" >&2
