@@ -7,8 +7,14 @@
   choices (`choiceParam`, `choices`: key, name, module, display, logo,
   target, active), not only the token and the error code. Backport of the
   Choice part of upstream MR 1198
-- Import store 0.7.4
+- Import store 0.7.5
 - Add twake-icons for menu
+- Base: fix a start-up race (#115) where containers starting together on a
+  shared PostgreSQL/MySQL config backend overwrote each other's settings.
+  `updateConf` now locks its read/modify/write span across containers
+  (`pg_advisory_lock`, `GET_LOCK`), and the configuration key is generated
+  under that lock, only when missing (unless `FORCE_KEY_REGENERATION=yes`),
+  so replicas no longer diverge. LDAP backends are not covered yet.
 
 ## v2.23.4-12 _(2026-11-30)_
 

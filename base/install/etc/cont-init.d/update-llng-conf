@@ -210,12 +210,12 @@ fi
 # Drop any cache
 rm -rf /var/lib/lemonldap-ng/cache/*/*
 
-KEY=`/usr/share/docker-llng/updateConf get key`
-
-if test "$KEY" = "" -o "$FORCE_KEY_REGENERATION" = "yes"; then
-    echo "Update configuration key"
-    /usr/share/docker-llng/updateConf set key `cat /proc/sys/kernel/random/uuid | sed 's/[-]//g'` 2>&1 | perl -pe 's/\w{32}/<hidden for security>/g'
-fi
+# Generate the configuration key when it is missing (or when explicitly forced
+# with FORCE_KEY_REGENERATION=yes). The emptiness check and the UUID generation
+# both happen inside updateConf, under the cross-container lock, so containers
+# that start together can never settle on different keys (see #115).
+echo "Ensure configuration key is set"
+/usr/share/docker-llng/updateConf setkey
 
 KEYS=`(env | grep OVERRIDE || true) | sed -e 's/=.*$//'`
 for key in `(env | grep OVERRIDE || true) | sed -e 's/=.*$//'`; do

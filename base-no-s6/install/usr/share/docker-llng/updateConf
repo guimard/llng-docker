@@ -1,17 +1,45 @@
 #!/usr/bin/perl
 
+# updateConf - apply one configuration change to the LLNG configuration backend.
+#
+# This script is called ~20 times by /etc/cont-init.d/update-llng-conf at every
+# container start. Each call reads the whole configuration, changes one key and
+# rewrites it in place (saveConf force => 1, cfgNumFixed => 1).
+#
+# When several containers (portal, manager, handler and their replicas) start
+# together against a *shared* configuration backend, these read -> modify ->
+# write spans interleave and silently lose each other's settings (see issue
+# #115). LLNG's own lock() is a no-op for the DBI (Pg/CDBI) and LDAP backends,
+# so we cannot rely on it. We take a real cross-container lock around the span
+# ourselves:
+#
+#   - PostgreSQL (dbiChain = dbi:Pg:...): pg_advisory_lock, a cluster-wide
+#     advisory lock. It is released automatically if the holder disconnects or
+#     crashes, so a dead peer can never keep it.
+#   - MySQL/MariaDB (dbiChain = dbi:mysql:...): GET_LOCK / RELEASE_LOCK.
+#   - File / SQLite: each container owns its storage, so there is no shared
+#     state and no lock is needed.
+#   - LDAP: no advisory-lock primitive is used yet (known limitation).
+#
+# The lock covers lastCfg + getConf + saveConf, so every run reads what the
+# previous one committed. cfgNum stays fixed on purpose (no version explosion
+# on every boot); the lock, not a new cfgNum, provides the atomicity.
+
 use strict;
 use Lemonldap::NG::Common::Conf;
 use JSON;
 
+# Fixed 64-bit key shared by every container: one mutex for all config writes.
+my $LOCK_KEY = 7700115;
+
 my $confAcc = Lemonldap::NG::Common::Conf->new( {} );
-my $cfgNum  = $confAcc->lastCfg();
-my $conf    = $confAcc->getConf( { cfgNum => $cfgNum, noCache => 1 } );
-delete $conf->{cipher};
 
 my $command = shift @ARGV or die "Missing command";
 
 if ( $command eq 'get' ) {
+
+    # Read-only: no lock needed.
+    my $conf = readConf($confAcc);
     my ( $c, $key, $offset ) = follow( $conf, @ARGV );
     if ( ref $c->{$key} ) {
         print JSON::to_json( $c->{$key} );
@@ -20,41 +48,137 @@ if ( $command eq 'get' ) {
         print $c->{$key} . "\n";
     }
 }
-elsif ( $command eq 'set' ) {
-    my $val = pop @ARGV;
-    die "Missing key and value" unless @ARGV;
-    my ( $c, $key, $offset ) = follow( $conf, @ARGV );
-    if ( $c->{$key} ne $val ) {
-        my $old = $c->{$key};
-        my $realVal = $val;
-        if ( $val =~ /^[\{\[].*[\]\}]$/s ) {
-            $realVal = eval { JSON::from_json($val) };
-            die "Bad value for $ARGV[1]: $@" if $@;
+elsif ( $command eq 'set' or $command eq 'setDomain' or $command eq 'setkey' ) {
+
+    # Mutating: serialize the whole read -> modify -> write span across
+    # containers. The lock is released on exit even if we die (Pg/MySQL release
+    # the lock when the connection closes).
+    my $lock = lockConf($confAcc);
+    my $conf = readConf($confAcc);
+
+    if ( $command eq 'set' ) {
+        my $val = pop @ARGV;
+        die "Missing key and value" unless @ARGV;
+        my ( $c, $key, $offset ) = follow( $conf, @ARGV );
+        if ( $c->{$key} ne $val ) {
+            my $old     = $c->{$key};
+            my $realVal = $val;
+            if ( $val =~ /^[\{\[].*[\]\}]$/s ) {
+                $realVal = eval { JSON::from_json($val) };
+                die "Bad value for $ARGV[1]: $@" if $@;
+            }
+            $c->{$key} = $realVal;
+            $confAcc->saveConf( $conf, force => 1, cfgNumFixed => 1 );
+            print STDERR "Key $offset$key updated from "
+              . hide( $key, $old )
+              . " to "
+              . hide( $key, $val ) . "\n";
         }
-        $c->{$key} = $realVal;
-        my $res = $confAcc->saveConf( $conf, force => 1, cfgNumFixed => 1 );
-        print STDERR "Key $offset$key updated from "
-          . hide( $key, $old )
-          . " to "
-          . hide( $key, $val ) . "\n";
     }
-}
-elsif ( $command eq 'setDomain' ) {
-    my $currentDomain = $conf->{domain};
-    print STDERR "Current domain: $currentDomain\n";
-    my $newDomain = $ARGV[0] or die "Missing domain";
-    if ( $newDomain and ( $newDomain ne $currentDomain ) ) {
-        print STDERR "New domain: $newDomain\n";
-        delete $conf->{cipher};
-        my $content = JSON::to_json($conf);
-        $content =~ s/\.\Q$currentDomain\E/\.$newDomain/gs;
-        $conf = JSON::from_json($content);
-        $conf->{domain} = $newDomain;
-        my $res = $confAcc->saveConf( $conf, force => 1, cfgNumFixed => 1 );
+    elsif ( $command eq 'setDomain' ) {
+        my $currentDomain = $conf->{domain};
+        print STDERR "Current domain: $currentDomain\n";
+        my $newDomain = $ARGV[0] or die "Missing domain";
+        if ( $newDomain and ( $newDomain ne $currentDomain ) ) {
+            print STDERR "New domain: $newDomain\n";
+            delete $conf->{cipher};
+            my $content = JSON::to_json($conf);
+            $content =~ s/\.\Q$currentDomain\E/\.$newDomain/gs;
+            $conf = JSON::from_json($content);
+            $conf->{domain} = $newDomain;
+            $confAcc->saveConf( $conf, force => 1, cfgNumFixed => 1 );
+        }
     }
+    else {    # setkey
+
+        # Generate the key inside the locked span so concurrent containers never
+        # pick different UUIDs. A key that already exists is never changed on
+        # boot (that would desync long-running pods, see #115) unless the admin
+        # explicitly asks with FORCE_KEY_REGENERATION=yes.
+        my $cur   = defined $conf->{key} ? $conf->{key} : '';
+        my $force = ( ( $ENV{FORCE_KEY_REGENERATION} || '' ) eq 'yes' );
+        if ( $cur eq '' or $force ) {
+            $conf->{key} = genUuid();
+            $confAcc->saveConf( $conf, force => 1, cfgNumFixed => 1 );
+            print STDERR "Configuration key "
+              . ( $cur eq '' ? "generated" : "regenerated" ) . "\n";
+        }
+    }
+
+    unlockConf($lock);
 }
 else {
     die "Unknown command: '$command'";
+}
+
+# Read the last configuration (fresh, never from cache).
+sub readConf {
+    my ($confAcc) = @_;
+    my $cfgNum = $confAcc->lastCfg();
+    my $conf = $confAcc->getConf( { cfgNum => $cfgNum, noCache => 1 } );
+    delete $conf->{cipher};
+    return $conf;
+}
+
+# Take a cross-container lock on the shared configuration backend. Returns an
+# opaque handle for unlockConf, or undef when no shared lock applies (File,
+# SQLite, LDAP) or when the lock could not be taken (then we log and proceed, so
+# a locking-infrastructure glitch never blocks a boot forever).
+sub lockConf {
+    my ($confAcc) = @_;
+    my $chain = $confAcc->{dbiChain} or return undef;    # File/SQLite/LDAP: n/a
+    my $lock;
+    eval {
+        require DBI;
+        my %attr = ( RaiseError => 1, PrintError => 0, AutoCommit => 1 );
+        if ( $chain =~ /^dbi:pg/i ) {
+            my $dbh = DBI->connect( $chain, $confAcc->{dbiUser},
+                $confAcc->{dbiPassword}, \%attr );
+
+            # Safety net: never wait more than 30s for the lock.
+            $dbh->do("SET lock_timeout = '30s'");
+            $dbh->do( "SELECT pg_advisory_lock(?)", undef, $LOCK_KEY );
+            $lock = { dbh => $dbh, kind => 'pg' };
+        }
+        elsif ( $chain =~ /^dbi:(?:mysql|mariadb)/i ) {
+            my $dbh = DBI->connect( $chain, $confAcc->{dbiUser},
+                $confAcc->{dbiPassword}, \%attr );
+            my ($got) =
+              $dbh->selectrow_array("SELECT GET_LOCK('llng-updateconf', 30)");
+            die "GET_LOCK timeout\n" unless $got;
+            $lock = { dbh => $dbh, kind => 'mysql' };
+        }
+    };
+    if ($@) {
+        warn
+          "updateConf: could not acquire configuration lock ($@); proceeding without it\n";
+        return undef;
+    }
+    return $lock;
+}
+
+sub unlockConf {
+    my ($lock) = @_;
+    return unless $lock and $lock->{dbh};
+    eval {
+        if ( $lock->{kind} eq 'pg' ) {
+            $lock->{dbh}->do( "SELECT pg_advisory_unlock(?)", undef, $LOCK_KEY );
+        }
+        elsif ( $lock->{kind} eq 'mysql' ) {
+            $lock->{dbh}->do("SELECT RELEASE_LOCK('llng-updateconf')");
+        }
+        $lock->{dbh}->disconnect;
+    };
+}
+
+sub genUuid {
+    open my $fh, '<', '/proc/sys/kernel/random/uuid'
+      or die "Unable to read /proc/sys/kernel/random/uuid: $!";
+    my $u = <$fh>;
+    close $fh;
+    chomp $u;
+    $u =~ s/-//g;
+    return $u;
 }
 
 # Don't leak secrets in logs: hide the whole value of a secret key, and the
@@ -81,12 +205,4 @@ sub follow {
         $conf = $conf->{$key};
     }
     return ( $conf, $keys[0], $offset );
-}
-
-sub set {
-    my ( $conf, $key, $val, $offset ) = @_;
-    if ( $val =~ /^[\{\[].*[\]\}]$/s ) {
-        $ARGV[2] = eval { JSON::from_json( $ARGV[2] ) };
-        die "Bad value for $ARGV[1]: $@" if $@;
-    }
 }
