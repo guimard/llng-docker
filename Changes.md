@@ -1,5 +1,9 @@
 # LTS 2.21.x Changes
 
+## v2.21.6-15 _(2026-11-30)_
+
+- Rebuild (nginx updated to 1.26.3-3+deb13u12, openssl updated to 3.5.10-1~deb13u1)
+
 ## v2.21.6-14 _(2026-11-30)_
 
 - Web::Session 1.2.0
