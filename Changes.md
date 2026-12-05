@@ -1,6 +1,6 @@
 # Changes
 
-## v2.23.4-13 _(unreleased)_
+## v2.23.4-13 _(2026-12-05)_
 
 - Portal: with Choice, the JSON response of the login form (`GET /` with
   `Accept: application/json`, or a failed login) lists the authentication
