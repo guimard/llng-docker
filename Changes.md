@@ -8,6 +8,7 @@
   target, active), not only the token and the error code. Backport of the
   Choice part of upstream MR 1198
 - Import store 0.7.4
+- Add twake-icons for menu
 
 ## v2.23.4-12 _(2026-11-30)_
 
