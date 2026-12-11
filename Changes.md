@@ -1,5 +1,9 @@
 # Changes
 
+## v2.23.4-14 _(UNRELEASED)_
+
+- Answer 404 for unknown .well-known
+
 ## v2.23.4-13 _(2026-12-05)_
 
 - Portal: with Choice, the JSON response of the login form (`GET /` with

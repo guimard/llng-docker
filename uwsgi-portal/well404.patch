@@ -1,0 +1,23 @@
+--- a/usr/share/perl5/Lemonldap/NG/Portal/Main/Init.pm
++++ b/usr/share/perl5/Lemonldap/NG/Portal/Main/Init.pm
+@@ -223,6 +223,9 @@ sub setPortalRoutes {
+       ->addAuthRoute( '*' => 'authenticatedRequest',     ['GET'] )
+       ->addAuthRoute( '*' => 'postAuthenticatedRequest', ['POST'] )
+ 
++      ->addUnauthRoute( '.well-known' => { '*' => 'direct404' }, ['GET'] )
++      ->addAuthRoute( '.well-known' => { '*' => 'direct404' }, ['GET'] )
++
+       # psgi.js
+       ->addUnauthRoute( 'psgi.js' => 'sendJs', ['GET'] )
+       ->addAuthRoute( 'psgi.js' => 'sendJs', ['GET'] )
+@@ -256,6 +259,10 @@ sub setPortalRoutes {
+ 
+ }
+ 
++sub direct404 {
++    return [ 404, [], ['Not found'] ];
++}
++
+ sub reloadConf {
+     my ( $self, $conf ) = @_;
+ 
