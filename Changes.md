@@ -2,6 +2,11 @@
 
 ## dev branch _(upstream v2.24)_
 
+- Portal: patch Crypt::JWT 0.037 so that other JOSE implementations can
+  decrypt the tokens encrypted with ECDH-ES: the `epk` header is a JSON
+  object (DCIT/perl-Crypt-JWT#47), and the Concat KDF counter is incremented
+  (fixed in Crypt::JWT 0.038), which `A192CBC-HS384` and `A256CBC-HS512` need.
+  To drop once the Debian package has both fixes
 - Answer 404 for unknown .well-known
 
 - New `dev` branch: the images are built from Debian packages compiled from
