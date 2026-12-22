@@ -35,6 +35,11 @@
   object (DCIT/perl-Crypt-JWT#47), and the Concat KDF counter is incremented
   (fixed in Crypt::JWT 0.038), which `A192CBC-HS384` and `A256CBC-HS512` need.
   To drop once the Debian package has both fixes
+- Portal: additional protections against data errors (upstream #4063, MR 1317
+  and 1318, not yet in 2.24.0): a session that is not the requested one is
+  refused, an unreadable session is no longer taken for a missing one (nor
+  overwritten), login fails if the persistent session can't be read, and a
+  refresh token is refused if its user has changed
 - Answer 404 for unknown .well-known
 - CI: the image jobs are matrix jobs; the published tags do not change. The
   publish workflow can be started manually on `master`

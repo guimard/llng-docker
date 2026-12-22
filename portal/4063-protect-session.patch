@@ -1,0 +1,283 @@
+Upstream: https://gitlab.ow2.org/lemonldap-ng/lemonldap-ng/-/merge_requests/1317 (issue #4063)
+
+--- a/usr/share/perl5/Lemonldap/NG/Common/Apache/Session/REST.pm
++++ b/usr/share/perl5/Lemonldap/NG/Common/Apache/Session/REST.pm
+@@ -129,17 +129,17 @@ sub getJson {
+         my $res;
+         eval { $res = from_json( $resp->content, { allow_nonref => 1 } ) };
+         if ($@) {
+-            print STDERR "Unable to decode session: $@\n";
+-            return 0;
++            die "Unable to decode session: $@\n";
+         }
+         return $res;
+     }
+-    elsif ( $resp->status_line =~ /400/ ) {
++    elsif ( $resp->code == 400 ) {
+         return 0;
+     }
++
++    # Not the same thing as a missing session, which may be created
+     else {
+-        print STDERR 'REST server returns: ' . $resp->status_line . "\n";
+-        return 0;
++        die 'REST server returns: ' . $resp->status_line . "\n";
+     }
+ }
+ 
+@@ -159,11 +159,19 @@ sub get {
+     # Check cache
+     if ( $self->{localStorage} and my $res = $self->cache->get($id) ) {
+         $res = eval { from_json($res) };
+-        return $self->{data} = $res if $res;
++
++        # Ignore an entry that contains another session
++        return $self->{data} = $res
++          if $res and ( $res->{_session_id} // $id ) eq $id;
+     }
+ 
+     # No cache, use REST and set cache
+     my $res = $self->getJson($id) or return 0;
++
++    # The server may not export _session_id, or replace it by stars
++    # (hiddenAttributes)
++    $res->{_session_id} = $id
++      if ( $res->{_session_id} // '' ) =~ /^\**$/;
+     $self->{data} = $res;
+ 
+     $self->cache->set( $id, to_json( $self->{data} ) ) if $self->{localStorage};
+--- a/usr/share/perl5/Lemonldap/NG/Common/Apache/Session/SOAP.pm
++++ b/usr/share/perl5/Lemonldap/NG/Common/Apache/Session/SOAP.pm
+@@ -156,14 +156,23 @@ sub get {
+     # Check cache
+     if ( $self->{localStorage} and my $res = $self->cache->get($id) ) {
+         $res = eval { from_json($res) };
+-        return $self->{data} = $res if $res;
++
++        # Ignore an entry that contains another session
++        return $self->{data} = $res
++          if $res and ( $res->{_session_id} // $id ) eq $id;
+     }
+ 
+     # No cache, use SOAP and set cache
+     my $r = $self->_soapCall( "getAttributes", $id );
+-    return 0 unless ( $r or $r->{error} );
++
++    # No answer isn't the same thing as a missing session, which may be created
++    die "No valid answer from SOAP server\n" unless ref $r eq 'HASH';
++    return 0 if $r->{error} or ref $r->{attributes} ne 'HASH';
+     $self->{data} = $r->{attributes};
+ 
++    # The server may not export _session_id
++    $self->{data}->{_session_id} //= $id;
++
+     $self->cache->set( $id, to_json( $self->{data} ) ) if $self->{localStorage};
+ 
+     return $self->{data};
+--- a/usr/share/perl5/Lemonldap/NG/Common/Apache/Session/Store.pm
++++ b/usr/share/perl5/Lemonldap/NG/Common/Apache/Session/Store.pm
+@@ -75,11 +75,17 @@ sub materialize {
+ 
+         # one read of the cache entry, then its check
+         $session->{serialized} = $cached;
+-        eval { JSON::from_json( $session->{serialized} ); };
+-        if ($@) {
++        my $data = _decode($session);
++        if ( !defined $data ) {
+             print STDERR "Local data corrupted, ignore cached session\n";
+             $session->{serialized} = undef;
+         }
++
++        # An entry that contains another session is replaced by the backend one
++        elsif ( ref $data ne 'HASH' or ( $data->{_session_id} // '' ) ne $id ) {
++            print STDERR "Cached session has a wrong ID, ignore it\n";
++            $session->{serialized} = undef;
++        }
+         else {
+             return;
+         }
+@@ -94,6 +100,16 @@ sub materialize {
+     return;
+ }
+ 
++# Decode the entry as the session will do, else an entry accepted here could
++# make the session unreadable instead of being ignored
++sub _decode {
++    my ($session) = @_;
++    my $unserialize = $session->{unserialize}
++      or return eval { JSON::from_json( $session->{serialized} ) };
++    my $copy = { %$session, data => undef };
++    return eval { $unserialize->($copy); $copy->{data} };
++}
++
+ sub remove {
+     my $self    = shift;
+     my $session = shift;
+--- a/usr/share/perl5/Lemonldap/NG/Common/Session.pm
++++ b/usr/share/perl5/Lemonldap/NG/Common/Session.pm
+@@ -120,6 +120,9 @@ has timeout => ( is => 'rw', default => 5 );
+ 
+ has hashStore => ( is => 'rw' );
+ 
++# Set when the storage returned another session than the requested one
++has idMismatch => ( is => 'rw', default => 0 );
++
+ sub BUILD {
+     my ($self) = @_;
+ 
+@@ -145,7 +148,13 @@ sub BUILD {
+     my $data = $self->_tie_session;
+ 
+     # Is it a session creation request?
+-    my $creation = ( !$self->id or ( !$data and $self->force ) ) ? 1 : 0;
++    # With "force", only a missing session is created: after any other error
++    # (timeout, undecodable answer, session of someone else,...), it may exist
++    # and must not be overwritten
++    my $creation =
++      ( !$self->id or ( !$data and $self->force and $self->isMissing ) )
++      ? 1
++      : 0;
+ 
+     # If session id was submitted but session is not found
+     # And we want to force id
+@@ -158,6 +167,9 @@ sub BUILD {
+         $data = $self->_tie_session;
+     }
+ 
++    # Error is already set. Without this, "info" would fill an empty hash
++    return undef unless $data;
++
+     if ( $self->{info} ) {
+         foreach ( keys %{ $self->{info} } ) {
+             next if ( $_ eq "_session_id"   and $data->{_session_id} );
+@@ -272,6 +284,22 @@ sub _tie_session {
+         $self->error($msg);
+         return undef;
+     }
++
++    # This must be done before the stored ID is replaced by the real one
++    $self->idMismatch( $self->_isRequestedSession( \%h ) ? 0 : 1 );
++    if ( $self->idMismatch ) {
++        my $msg = 'Session ID mismatch: storage returned another session'
++          . ' than the requested one';
++        print STDERR "$msg\n";
++        $self->error($msg);
++
++        # Don't keep it in the local cache
++        my $store = tied(%h)->{object_store};
++        $store->removeFromCache( $self->storageId )
++          if $store and $store->can('removeFromCache');
++        return undef;
++    }
++
+     if ( $self->hashStore ) {
+ 
+         # Before returning the session, set here the real cookie value
+@@ -283,6 +311,29 @@ sub _tie_session {
+     return \%h;
+ }
+ 
++# A storage may return the session of someone else (desynchronized connection,
++# wrong cache entry,...): compare the ID stored in the session with the
++# requested one. IDs are secrets, never log them.
++sub _isRequestedSession {
++    my ( $self, $data ) = @_;
++
++    # New session, nothing was requested
++    return 1 unless $self->id;
++
++    # eval: the stored value may be valid JSON without being a hash
++    my $storedId = eval { $data->{_session_id} } // '';
++    return ( $storedId eq $self->storageId or $storedId eq $self->id ) ? 1 : 0;
++}
++
++# True if the storage answered that the session does not exist, false after any
++# other error. "unexistant session" comes from our REST and SOAP modules, LDAP
++# stores die with the LDAP error (32: noSuchObject)
++sub isMissing {
++    my ($self) = @_;
++    return ( $self->error // '' ) =~
++      /(?:Object does not exist|unexistant session|LDAP error 32:)/ ? 1 : 0;
++}
++
+ sub _save_data {
+     my ( $self, $data ) = @_;
+ 
+@@ -321,7 +372,7 @@ sub update {
+         return $self->_untie_session($data);
+     }
+ 
+-    $self->error("No data found in session");
++    $self->error("No data found in session") unless $self->idMismatch;
+     return 0;
+ }
+ 
+--- a/usr/share/perl5/Lemonldap/NG/Common/Session/REST.pm
++++ b/usr/share/perl5/Lemonldap/NG/Common/Session/REST.pm
+@@ -14,6 +14,10 @@ has sessionTypes => ( is => 'rw' );
+ # Boolean value to tell if storage ID is hashed or not
+ has hashedSessionStore => ( is => 'rw' );
+ 
++# HTTP code that corresponds to the last getApacheSession() failure: clients
++# must not consider an unreadable session as a missing one
++has sessionErrorCode => ( is => 'rw', default => 400 );
++
+ sub setTypes {
+     my ( $self, $conf ) = @_;
+     foreach my $type (@sessionTypes) {
+@@ -544,7 +548,7 @@ sub _session {
+     my $hashed = $req->param('hash') ? 1 : 0;
+     my $apacheSession =
+       $self->getApacheSession( $mod, $id, hashStore => $hashed )
+-      or return $self->sendError( $req, undef, 400 );
++      or return $self->sendError( $req, undef, $self->sessionErrorCode );
+ 
+     my %session = %{ $apacheSession->data };
+     unless ($raw) {
+@@ -608,6 +612,13 @@ sub getApacheSession {
+     );
+     if ( $apacheSession->error ) {
+         $self->logger->error( $apacheSession->error );
++        $self->sessionErrorCode(
++            (
++                $apacheSession->isMissing
++                  or $apacheSession->error =~
++                  /(?:Invalid session ID|Session kind mismatch)/
++            ) ? 400 : 500
++        );
+         return undef;
+     }
+     $self->logger->debug("Get session $id from Common::Session::REST") if ($id);
+--- a/usr/share/perl5/Lemonldap/NG/Portal/Main/Process.pm
++++ b/usr/share/perl5/Lemonldap/NG/Portal/Main/Process.pm
+@@ -689,6 +689,14 @@ sub setPersistentSessionInfo {
+ 
+     my $persistentSession = $self->getPersistentSession($key);
+     if ($persistentSession) {
++
++        # Fail closed: without this data (second factors,...), the user would
++        # be considered as someone who never registered any second factor
++        if ( $persistentSession->error ) {
++            $self->logger->error( "Unable to read persistent session of $key: "
++                  . $persistentSession->error );
++            return PE_APACHESESSIONERROR;
++        }
+         $self->logger->debug("Persistent session found for $key");
+         foreach my $k ( keys %{ $persistentSession->data } ) {
+ 
+--- a/usr/share/perl5/Lemonldap/NG/Portal/Main/Run.pm
++++ b/usr/share/perl5/Lemonldap/NG/Portal/Main/Run.pm
+@@ -1492,6 +1492,13 @@ sub registerProtectedAppAccess {
+     $self->logger->debug("Registering $app access for user $uid");
+ 
+     my $persistentSession = $self->getPersistentSession($uid);
++
++    # Don't replace an history that can't be read
++    if ( !$persistentSession or $persistentSession->error ) {
++        $self->logger->error("Unable to register $app access for user $uid")
++          if $persistentSession;
++        return;
++    }
+     my $entry = $persistentSession->data->{_appHistory}->{$app} || {};
+ 
+     $entry->{access_time} = time();
