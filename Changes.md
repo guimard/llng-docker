@@ -2,6 +2,53 @@
 
 ## v2.21.7-1 _(unreleased)_
 
+- LemonLDAP::NG updated to Debian 2.21.2+ds-1+deb13u6, which has the security
+  fixes of 2.21.7:
+  - CVE-2026-129497: consent pages require a stamp bound to the user session
+  - CVE-2026-129498: check of the URIs given at OIDC dynamic registration
+  - CVE-2026-129499: restriction of the URIs that the portal requests for
+    dynamically registered OIDC clients
+  - CVE-2026-135672: distinct 2F login and registration token types
+  - CVE-2026-135680: CAS issuer, check of the ticket type and expiration
+- **Upgrade the handlers before the portal, or together with it.** The secret
+  sent to the REST session server (REST session backend, AuthBasic handler) has
+  a new format, and the portal refuses the old one. This also concerns the
+  handlers that do not use these images: the Debian packages up to deb13u6 send
+  the old format
+- To check in existing configurations:
+  - Manager: `/diff/`, `/prx` and `/api/` are only protected by the default
+    rule of the virtual host if your "Configuration" rule does not list them.
+    New rule: `^/(.*?\.(fcgi|psgi)/)?(manager\.html|confs|prx|api/|diff|$)`.
+    Existing configurations are not modified
+  - SAML: signature, assertion time and audience checks are enabled when the
+    options of a provider do not set them. Set them explicitly to 0 for a
+    provider that does not sign its messages
+  - OIDC dynamic registration: `request_uris`, `jwks_uri` and
+    `backchannel_logout_uri` must resolve to an address of the new "Networks
+    allowed in fetched URIs" parameter (default: public addresses). Relying
+    parties registered before are not checked again: review the `register-*`
+    ones
+  - Custom plugins: call `$self->p->stamp($req)` instead of
+    `$self->p->stamp()`. A confirmation page is no longer skipped by
+    `confirm=1` when a user consent is required
+- Add the 2.21.7 changes missing from the Debian package (`2.21.7.patch`):
+  - secret format of the REST session server (#3887)
+  - 2F: only the second factors allowed by the activation rules are accepted.
+    A login waiting for its second factor during the upgrade must be restarted
+  - Okta 2F: check of the chosen factor (#3883)
+  - DevOps handler: `rules.json` is ignored for a virtual host defined in the
+    configuration, unless its type is DevOps (#3998)
+  - Handler: control characters are replaced by a space in the headers sent to
+    the applications (#3888)
+  - SAML: a URL given in `RelayState` must be a trusted URL (#3753)
+  - CheckDevOps no longer modifies the rules of the running handler (#3992)
+  - SAML federation: use the macros of the federation
+- `722-adminlogout.patch` rebased; `ldap-filter-escape.patch` removed, now in
+  the Debian package
+- Twake::AppAccounts: use `stamp($req)`
+- Web::Session 1.2.1, security fix for `Web::Session::Redis` with `reuse`: after
+  an interrupted command, a process could read the replies of the previous
+  commands, so give a user the session of someone else
 - Portal OIDC: decode the form-urlencoded `client_id` and `client_secret` of
   `client_secret_basic` (RFC 6749 section 2.3.1). Clients that encode `-`,
   `_`, `.` or `~` (openid-client / oauth4webapi, so express-openid-connect and
