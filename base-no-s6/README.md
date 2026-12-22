@@ -28,9 +28,15 @@ There are also date-based tags.
   - `PG_SERVER` is given AND
   - PostgreSQL table is empty
 - Initialize LLNG configuration key to a random value if not already initialized or if
-  `FORCE_KEY_REGENERATION` is set to `yes`
+  `FORCE_KEY_REGENERATION` is set to `yes`. The key is generated under a
+  cross-container lock and, unless forced, only when it is still empty, so an
+  existing key is never overwritten on start-up.
 
-> It is generaly a good idea to set this value to `yes`
+> Leave `FORCE_KEY_REGENERATION` at `no` when you run several containers
+> (portal, manager, handler or replicas) against a shared configuration
+> backend: forcing regeneration makes each container write its own key and
+> the containers would no longer share the same one. Set it to `yes` only for
+> a deliberate, coordinated key rotation.
 
 ## Variables and default values
 

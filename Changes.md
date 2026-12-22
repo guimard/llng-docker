@@ -7,6 +7,12 @@
   `_`, `.` or `~` (openid-client / oauth4webapi, so express-openid-connect and
   ldap-rest; mod_auth_openidc) were unknown when their `client_id` contains
   one of them. Fixed upstream in 2.23.0
+- Base: fix a start-up race (#115) where containers starting together on a
+  shared PostgreSQL/MySQL config backend overwrote each other's settings.
+  `updateConf` now locks its read/modify/write span across containers
+  (`pg_advisory_lock`, `GET_LOCK`), and the configuration key is generated
+  under that lock, only when missing (unless `FORCE_KEY_REGENERATION=yes`),
+  so replicas no longer diverge. LDAP backends are not covered yet
 
 ## v2.21.6-15 _(2026-11-30)_
 
