@@ -48,7 +48,10 @@
 - `restAllowOauth2`: repair `Portal/Lib/OAuth2Handler.pm`, truncated by a wrong
   line count in `appgrid.patch`. OAuth2 access to the REST routes works again,
   only for the relying parties of `restOauth2AllowedRPs` or, if it is not set,
-  for access tokens with the `applications` scope
+  for access tokens with the `applications` scope. Set `restOauth2AllowedRPs`
+  (names of the relying parties in the configuration, not their client IDs):
+  without `oidcServiceAllowOnlyDeclaredScopes`, any relying party can request
+  this scope
 - CI: a `v*` tag that does not match `VERSION-DOCKERREVISION` is refused
   (`check-tag` job, as on master). v2.21.6-15 had republished the 2.21.6-14
   images
