@@ -40,6 +40,9 @@
   one is refused, an unreadable session is no longer taken for a missing one
   (nor overwritten), login fails if the persistent session can't be read, and
   a refresh token is refused if its user has changed
+- Base: Web::Session 1.2.1. Security fix for Redis with the `reuse` option:
+  after an interrupted command, a process could read or update the session of
+  someone else
 - Answer 404 for unknown .well-known
 - CI: the image jobs are matrix jobs; the published tags do not change. The
   publish workflow can be started manually on `master`
