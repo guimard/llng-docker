@@ -49,6 +49,7 @@ RUN set -e && for p in \
     874-geoip.patch \
     875-externalMenu.patch \
     2.21.5.patch \
+    2.21.7.patch \
     fix-mail-mime.patch \
     mn-translations.patch \
     adminlogout-hashed.patch \

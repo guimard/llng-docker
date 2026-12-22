@@ -1,0 +1,203 @@
+Changes of LemonLDAP::NG 2.21.7 missing from the Debian package
+2.21.2+ds-1+deb13u6 (common and handler parts)
+Upstream: https://gitlab.ow2.org/lemonldap-ng/lemonldap-ng (tag v2.21.7)
+
+ * REST.pm, AuthBasic.pm: dedicated format for the secret sent to the REST
+   session server (#3887, #3989). The portal part is in portal/2.21.7.patch
+ * DevOps.pm, Reload.pm: the DevOps handler never replaces the rules of a
+   virtual host defined in the configuration (#3998)
+ * Run.pm: replace control characters in the headers sent to the
+   applications (#3888, #3993)
+
+--- a/usr/share/perl5/Lemonldap/NG/Common/Apache/Session/REST.pm
++++ b/usr/share/perl5/Lemonldap/NG/Common/Apache/Session/REST.pm
+@@ -227,7 +227,8 @@
+       HTTP::Request->new( PUT => $self->base . $self->{data}->{_session_id} );
+     eval {
+         $self->{data}->{__secret} =
+-          Lemonldap::NG::Handler::Main->tsv->{cipher}->encrypt(time);
++          Lemonldap::NG::Handler::Main->tsv->{cipher}
++          ->encrypt( time . ' REST' );
+     };
+     print STDERR "$@\n" if ($@);
+     my $content = to_json( $self->{data} );
+@@ -307,7 +308,8 @@
+     my $req = HTTP::Request->new( POST => $self->base . "?$query" );
+     eval {
+         $self->{data}->{__secret} =
+-          Lemonldap::NG::Handler::Main->tsv->{cipher}->encrypt(time);
++          Lemonldap::NG::Handler::Main->tsv->{cipher}
++          ->encrypt( time . ' REST' );
+     };
+     print STDERR "$@\n" if ($@);
+     my $content = to_json( $self->{data} );
+--- a/usr/share/perl5/Lemonldap/NG/Handler/Lib/AuthBasic.pm
++++ b/usr/share/perl5/Lemonldap/NG/Handler/Lib/AuthBasic.pm
+@@ -105,7 +105,7 @@
+         build_urlencoded(
+             user     => $user,
+             password => $pwd,
+-            secret   => $class->tsv->{cipher}->encrypt(time),
++            secret   => $class->tsv->{cipher}->encrypt( time . ' REST' ),
+             (
+                 $class->tsv->{authChoiceAuthBasic}
+                 ? ( $class->tsv->{authChoiceParam} =>
+--- a/usr/share/perl5/Lemonldap/NG/Handler/Lib/DevOps.pm
++++ b/usr/share/perl5/Lemonldap/NG/Handler/Lib/DevOps.pm
+@@ -32,7 +32,8 @@
+     $class->tsv->{lastVhostUpdate} //= {};
+     $class->_loadVhostConfig( $req, $vhost )
+       unless (
+-        $class->tsv->{defaultCondition}->{$vhost}
++           $class->_isConfiguredVhost($vhost)
++        or $class->tsv->{defaultCondition}->{$vhost}
+         and (
+             time() - $class->tsv->{lastVhostUpdate}->{$vhost} <
+             $class->checkTime )
+@@ -41,6 +42,27 @@
+     return $class->Lemonldap::NG::Handler::Main::checkMaintenanceMode($req);
+ }
+ 
++# A virtual host defined by the configuration (or matched by one of its
++# wildcards or aliases) keeps its configured rules and headers, unless its
++# configured type is DevOps. The Host header is chosen by the client and
++# the rules are shared by every handler type of the process.
++sub _isConfiguredVhost {
++    my ( $class, $vhost ) = @_;
++    return 0 unless $class->tsv->{confVhosts}->{$vhost};
++    return 0 if ( $class->tsv->{type}->{$vhost} // '' ) =~ /^DevOps/;
++
++    # Log once per process: the Host header is chosen by the client
++    my $msg = "DevOps request for $vhost, which is defined in the "
++      . 'configuration: its rules.json is ignored';
++    if ( $class->tsv->{devOpsRefused}->{$vhost}++ ) {
++        $class->logger->debug($msg);
++    }
++    else {
++        $class->logger->warn($msg);
++    }
++    return 1;
++}
++
+ sub _loadVhostConfig {
+     my ( $class, $req, $vhost ) = @_;
+     my ( $json, $rUrl, $rVhost );
+--- a/usr/share/perl5/Lemonldap/NG/Handler/Main/Reload.pm
++++ b/usr/share/perl5/Lemonldap/NG/Handler/Main/Reload.pm
+@@ -306,11 +306,46 @@
+ # @param $args reference to the configuration hash
+ sub locationRulesInit {
+     my ( $class, $conf, $orules ) = @_;
+-
+-    $orules ||= $conf->{locationRules};
+-    $class->tsv->{vhostReg} = [];
+     my @lastReg;
+ 
++    if ($orules) {
++
++        # Partial reload (DevOps handler): replace only the patterns of the
++        # reloaded virtual hosts, keep the ones of the other virtual hosts
++        my @kept = grep { !exists $orules->{ $_->[1] } }
++          @{ $class->tsv->{vhostReg} || [] };
++        push @lastReg, grep { $_->[2] } @kept;
++        $class->tsv->{vhostReg} = [ grep { !$_->[2] } @kept ];
++    }
++    else {
++        $orules = $conf->{locationRules};
++        $class->tsv->{vhostReg} = [];
++
++        # Virtual hosts defined by the configuration: the DevOps handler
++        # must never replace their rules or headers
++        $class->tsv->{confVhosts} = {
++            map { $_ => 1 } keys %{ $conf->{locationRules} || {} },
++            keys %{ $conf->{exportedHeaders} || {} }
++        };
++
++        # Forget the virtual hosts loaded by the DevOps handler: they are
++        # loaded again on their next request, and a stale entry must not
++        # hide a virtual host or a wildcard added to the configuration
++        foreach my $vhost ( keys %{ $class->tsv->{lastVhostUpdate} || {} } ) {
++            delete $class->tsv->{lastVhostUpdate}->{$vhost};
++            next if $class->tsv->{confVhosts}->{$vhost};
++            foreach my $key (
++                qw(defaultCondition defaultProtection locationCount
++                locationCondition locationProtection locationRegexp
++                locationConditionText locationAuthnLevel forgeHeaders
++                headerList)
++              )
++            {
++                delete $class->tsv->{$key}->{$vhost};
++            }
++        }
++    }
++
+     foreach my $vhost ( keys %$orules ) {
+         my $rules = $orules->{$vhost};
+         if ( $vhost =~ /[\%\*]/ ) {
+@@ -322,7 +357,7 @@
+                 push @{ $class->tsv->{vhostReg} }, [ qr/^$expr$/, $vhost ];
+             }
+             else {
+-                push @lastReg, [ qr/.+/, $vhost ];
++                push @lastReg, [ qr/.+/, $vhost, 1 ];
+             }
+         }
+         $class->tsv->{locationCount}->{$vhost}         = 0;
+--- a/usr/share/perl5/Lemonldap/NG/Handler/Main/Run.pm
++++ b/usr/share/perl5/Lemonldap/NG/Handler/Main/Run.pm
+@@ -169,7 +169,12 @@
+         my $kc = keys %{$session};    # in order to detect new local macro
+ 
+         # ACCOUNTING (1. Inform web server)
+-        $class->set_user( $req, $session->{ $class->tsv->{whatToTrace} } );
++        $class->set_user(
++            $req,
++            $class->cleanHeaderValue(
++                'Lm-Remote-User', $session->{ $class->tsv->{whatToTrace} }
++            )
++        );
+ 
+         my $custom;
+         $custom = $session->{ $class->tsv->{customToTrace} }
+@@ -204,7 +209,9 @@
+                     "accessToTrace: Bad custom function name");
+             }
+         }
+-        $class->set_custom( $req, $custom ) if $custom;
++        $class->set_custom( $req,
++            $class->cleanHeaderValue( 'Lm-Remote-Custom', $custom ) )
++          if $custom;
+         $req->userData($session);
+ 
+         # AUTHORIZATION
+@@ -826,6 +833,7 @@
+           $class->tsv->{forgeHeaders}->{$vhost}->( $req, $session );
+         foreach my $h ( sort keys %headers ) {
+             if ( defined( my $v = $headers{$h} ) ) {
++                $v = $headers{$h} = $class->cleanHeaderValue( $h, $v );
+                 $class->logger->debug("Send header '$h' with value '$v'");
+             }
+             else {
+@@ -836,6 +844,22 @@
+     }
+ }
+ 
++## @rmethod string cleanHeaderValue(string name, string value)
++# Replace control characters (CR, LF, NUL...) of a header value computed from
++# session data by a space: Nginx, Traefik and SSOaaS clients read the handler
++# answer line by line, so a new line would inject headers (#3888)
++# @param name header name, for logs
++# @param value header value
++# @return cleaned value
++sub cleanHeaderValue {
++    my ( $class, $name, $value ) = @_;
++    if ( defined $value and $value =~ s/[\x00-\x08\x0A-\x1F\x7F]+/ /g ) {
++        $class->logger->warn(
++            "Control characters replaced by a space in header '$name'");
++    }
++    return $value;
++}
++
+ ## @rfunction array ref checkHeaders()
+ # Return computed headers by headersInit() for the current virtual host
+ # [ { key => 'header1', value => 'value1' }, { key => 'header2', value => 'value2' }, ...]
