@@ -136,8 +136,7 @@ RUN echo "# Install packages from ${DEBIAN_VERSION} (${LLNGDIST})" && \
     chmod 640 /etc/lemonldap-ng/lemonldap-ng.ini && \
     perl -000 -MJSON -i -ne '$_=JSON::from_json($_);$_->{reloadUrls}={};print JSON->new->pretty->canonical->encode($_)' /var/lib/lemonldap-ng/conf/lmConf-1.json && \
     perl -i -pe 's/\r//g' /usr/share/perl5/Lemonldap/NG/Common/Conf/DefaultValues.pm && \
-    # The template/session-cache patches are upstream in 2.24, and
-    # msg-broker-pg.patch needs a rebase on the rewritten Pg.pm.
+    echo "#patch msg-broker-pg.patch" && patch -p1 <msg-broker-pg.patch && \
     echo "#patch web-session.patch" && patch -p1 <web-session.patch && \
     echo rm -f *.patch && \
     cd /usr/bin && \

@@ -18,8 +18,11 @@
   `manager-api-plugin-attributes`, `manager-api-casapp-defaults`,
   `manager-api-cas-srv`, `session-explorer-regexp`. `web-session`,
   `bootstrap5`, `fix-oidc-redirect` and `saml-idp-api` are rebased on 2.24
-- `msg-broker-pg` is **not applied**: it needs a rebase on the rewritten
-  `Pg.pm` of 2.24
+- `msg-broker-pg` is rebased on 2.24: a reconnection or a lost subscription is
+  now reported through the upstream `lostMessages` method (which checks the
+  configuration) instead of a local `newConf` event. A forked process opens its
+  own connection instead of sharing the one of its parent, and a failed publish
+  reports its error
 - The `linagora-lemonldap-ng-plugin-new-manager` plugin is no longer installed:
   2.24 ships the new manager, and the plugin conflicts with
   `liblemonldap-ng-manager-perl` on `attributes-ui.json`

@@ -475,9 +475,8 @@ before writing a patch.
    `samlStrictIdpSelection.patch`, `crowdsec-stats.patch`,
    `mn-translations.patch`, etc.
 
-4. **Operational fixes**: `fix-mail-mime.patch`, `crypt-jwt-ecdh-es.patch`,
-   `conf-cache.patch` (LTS), etc. `msg-broker-pg.patch` is kept in `base/` but
-   **not applied** on `master`: it needs a rebase on the `Pg.pm` of LLNG 2.24.
+4. **Operational fixes**: `fix-mail-mime.patch`, `msg-broker-pg.patch`,
+   `crypt-jwt-ecdh-es.patch`, `conf-cache.patch` (LTS), etc.
 
 5. **Older patches named after MRs/issues** (mostly on `lts-2.21`):
    `708-sid-in-userinfo.patch`, `717-introspection.patch`,
