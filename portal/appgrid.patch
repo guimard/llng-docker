@@ -36,7 +36,7 @@ new file mode 100644
 index 000000000..bb2f280a8
 --- /dev/null
 +++ b/usr/share/perl5/Lemonldap/NG/Portal/Lib/OAuth2Handler.pm
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,58 @@
 +package Lemonldap::NG::Portal::Lib::OAuth2Handler;
 +
 +use Lemonldap::NG::Handler::PSGI::OAuth2;

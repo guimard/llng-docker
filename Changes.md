@@ -43,6 +43,12 @@
   - SAML: a URL given in `RelayState` must be a trusted URL (#3753)
   - CheckDevOps no longer modifies the rules of the running handler (#3992)
   - SAML federation: use the macros of the federation
+- Web pub/sub client: repair `Common/MessageBroker/Web.pm`, truncated since
+  v2.21.6-9 by a wrong line count in `724-webpubsub.patch` (it did not load)
+- `restAllowOauth2`: repair `Portal/Lib/OAuth2Handler.pm`, truncated by a wrong
+  line count in `appgrid.patch`. OAuth2 access to the REST routes works again,
+  only for the relying parties of `restOauth2AllowedRPs` or, if it is not set,
+  for access tokens with the `applications` scope
 - `722-adminlogout.patch` rebased; `ldap-filter-escape.patch` removed, now in
   the Debian package
 - Twake::AppAccounts: use `stamp($req)`

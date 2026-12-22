@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/usr/share/perl5/Lemonldap/NG/Common/MessageBroker/Web.pm
-@@ -0,0 +1,220 @@
+@@ -0,0 +1,253 @@
 +package Lemonldap::NG::Common::MessageBroker::Web;
 +
 +use strict;
