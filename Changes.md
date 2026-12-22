@@ -25,7 +25,9 @@
   reports its error
 - The `linagora-lemonldap-ng-plugin-new-manager` plugin is no longer installed:
   2.24 ships the new manager, and the plugin conflicts with
-  `liblemonldap-ng-manager-perl` on `attributes-ui.json`
+  `liblemonldap-ng-manager-perl` on `attributes-ui.json`. Its `newManager`
+  module is removed from `enabledModules` (remove it from `MANAGER_MODULES`
+  too): the classic manager has a menu entry to switch to the new one
 - Requires `linagora-lemonldap-ng-store` 0.7.4 or later (accepts
   `liblemonldap-ng-common-perl (<< 2.25.0~)`)
 - Portal: patch Crypt::JWT 0.037 so that other JOSE implementations can

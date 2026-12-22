@@ -98,10 +98,6 @@ RUN echo "Regenerating manager files (in case of patches)" && \
     export LLNG_DEFAULTCONFFILE=/etc/lemonldap-ng/lemonldap-ng.ini && \
     /usr/share/lemonldap-ng/bin/lemonldap-ng-store rebuild && \
     grep oidcRPMetaDataOptionsTokenXAuthorizedMatrix /usr/share/perl5/Lemonldap/NG/Manager/Attributes.pm && \
-    echo "# Enable the new manager interface (tab of the historical one)" && \
-    perl -i -pe 's/^(enabledModules\s*=(?!.*newManager).*?)\s*$/$1, newManager/' \
-        /etc/lemonldap-ng/lemonldap-ng.ini && \
-    grep -q '^enabledModules.*newManager' /etc/lemonldap-ng/lemonldap-ng.ini && \
     echo "# Install nginx configuration files" && \
     rm -f /etc/nginx/sites-enabled/* && \
     ln -s ../../lemonldap-ng/manager-nginx.conf /etc/nginx/sites-enabled/ && \
