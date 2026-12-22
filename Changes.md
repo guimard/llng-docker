@@ -1,6 +1,6 @@
 # LTS 2.21.x Changes
 
-## v2.21.7-1 _(unreleased)_
+## v2.21.7-1 _(2026-12-22)_
 
 - LemonLDAP::NG updated to Debian 2.21.2+ds-1+deb13u6, which has the security
   fixes of 2.21.7:
