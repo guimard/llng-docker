@@ -49,6 +49,9 @@
   line count in `appgrid.patch`. OAuth2 access to the REST routes works again,
   only for the relying parties of `restOauth2AllowedRPs` or, if it is not set,
   for access tokens with the `applications` scope
+- CI: a `v*` tag that does not match `VERSION-DOCKERREVISION` is refused
+  (`check-tag` job, as on master). v2.21.6-15 had republished the 2.21.6-14
+  images
 - `722-adminlogout.patch` rebased; `ldap-filter-escape.patch` removed, now in
   the Debian package
 - Twake::AppAccounts: use `stamp($req)`
