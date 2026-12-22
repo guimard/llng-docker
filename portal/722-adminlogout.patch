@@ -263,7 +263,7 @@
  # Endpoint JWKS is implemented in Lib/OpenIDConnect
  
  # Handle register endpoint
-@@ -2653,90 +2793,9 @@ sub logout {
+@@ -2653,92 +2793,9 @@ sub logout {
  
                  # BACK CHANNEL
                  elsif ( $rpConf->{oidcRPMetaDataOptionsLogoutType} eq 'back' ) {
@@ -329,12 +329,14 @@
 -                        $self->rpOptions->{$rp}
 -                          ->{oidcRPMetaDataOptionsLogoutEncContentEncAlg},
 -                    );
--                    my $resp = $self->ua->post(
+-                    my $resp = $self->uaForRp($rp)->post(
 -                        $url,
 -                        { logout_token => $jwt },
 -                        'Content-Type' => 'application/x-www-form-urlencoded',
 -                    );
--                    if ( $resp->is_error ) {
+-
+-                    # A redirection not followed fails
+-                    unless ( $resp->is_success ) {
 -                        $self->logger->warn(
 -                                "OIDC back channel: unable to unlog"
 -                              . " $userId from $rp: "
@@ -357,7 +359,7 @@
                  }
              }
          }
-@@ -2745,6 +2804,76 @@ sub logout {
+@@ -2747,6 +2804,78 @@ sub logout {
  }
  
  # Internal methods
@@ -410,12 +412,14 @@
 +        $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsLogoutEncKeyMgtAlg},
 +        $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsLogoutEncContentEncAlg},
 +    );
-+    my $resp = $self->ua->post(
++    my $resp = $self->uaForRp($rp)->post(
 +        $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsLogoutUrl},
 +        { logout_token => $jwt },
 +        'Content-Type' => 'application/x-www-form-urlencoded',
 +    );
-+    if ( $resp->is_error ) {
++
++    # A redirection not followed fails
++    unless ( $resp->is_success ) {
 +        $self->logger->warn( "OIDC back channel: unable to unlog"
 +              . " $userId from $rp: "
 +              . $resp->message );

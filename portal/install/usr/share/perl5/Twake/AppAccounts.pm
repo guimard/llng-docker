@@ -140,7 +140,7 @@ sub deviceAccounts {
         'displayAppAccounts',
         params => {
             AUTH_USER => $req->userData->{ $self->conf->{portalUserAttr} },
-            TOKEN     => $self->p->stamp,
+            TOKEN     => $self->p->stamp($req),
         }
     );
 }
@@ -432,7 +432,7 @@ sub sendError {
         params => {
             AUTH_ERROR      => $errCode,
             AUTH_ERROR_TYPE => 'warning',
-            TOKEN           => $self->p->stamp,
+            TOKEN           => $self->p->stamp($req),
         }
     );
 }

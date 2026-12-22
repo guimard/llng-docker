@@ -227,7 +227,7 @@
 +    $self->{cookieName}           ||= $conf->{cookieName};
      $self->{multiValuesSeparator} ||= '; ';
      $self->{impersonationPrefix} = $conf->{impersonationPrefix} || 'real_';
-     $self->{hiddenAttributes} //= '_password';
+     $self->{hiddenAttributes} //= $self->explorerHiddenAttributes($conf);
      $self->{hiddenAttributes} .= ' _session_id'
        unless $conf->{displaySessionId};
 +    $self->{tokenRevokeSecret} = $conf->{adminLogoutServerSecret};

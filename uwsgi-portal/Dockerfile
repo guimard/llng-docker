@@ -52,7 +52,6 @@ RUN set -e && for p in \
     fix-mail-mime.patch \
     mn-translations.patch \
     adminlogout-hashed.patch \
-    ldap-filter-escape.patch \
     ppolicy.patch \
     fix-oidc-redirect.patch \
     history-password-events.patch \
