@@ -38,20 +38,12 @@ COPY *.patch /
 RUN set -e && for p in \
 	bootstrap5.patch \
 	crowdsec-stats.patch \
-	2.23.3.patch \
-	2.23.4.patch \
-	autocomplete.patch \
 	manager-api-204.patch \
-	manager-api-conf-metadata.patch \
 	manager-api-oidc-op.patch \
 	auto-cfglog.patch \
 	samlStrictIdpSelection.patch \
 	saml-idp-api.patch \
-	manager-api-plugin-attributes.patch \
-	manager-api-casapp-defaults.patch \
-	manager-api-cas-srv.patch \
 	cas-srv-options.patch \
-	session-explorer-regexp.patch \
     ; do echo patch $p && patch -p1 < $p || exit 1; done && \
     rm -f *.patch && \
     find /usr/share/perl5/Lemonldap -name '*.orig' -delete && \
@@ -89,7 +81,6 @@ RUN apt-get -y -o Dpkg::Options::="--force-confold" install \
       linagora-llng-crowdsec-filters \
       linagora-lemonldap-ng-plugin-krb-provisioning \
       open-bastion-plugins \
-      linagora-lemonldap-ng-plugin-new-manager \
     && \
     mv /etc/dpkg/dpkg.cfg.d /tmp/ && \
     apt-get -y --no-install-recommends install \

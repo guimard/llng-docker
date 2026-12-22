@@ -1,8 +1,38 @@
 # Changes
 
-## v2.23.4-14 _(UNRELEASED)_
+## v2.24.0-1 _(unreleased)_
 
+- LemonLDAP::NG 2.24.0. The images are now built from Debian packages compiled
+  from the upstream release tag (`make debian-packages`) instead of the Debian
+  backports, which are not up to date. The packages are built once in a
+  dedicated pod (`llng-packages/`, `./build-llng-packages`), passed to the CI
+  jobs as an artifact and installed from a local APT repository in
+  `base`/`base-no-s6`. `./build-all` builds them on demand
+- Patches removed because they are upstream in 2.24: `2.23.3`, `2.23.4`,
+  `publish-event-own-message`, `sendhtml-template-cache`,
+  `session-cache-one-read`, `session-cache-per-process`,
+  `crowdsec-onreload`, `adminlogout-hashed`, `ldap-filter-escape`, `ppolicy`,
+  `oidc-rfc-compliance`, `persistent-session-read-only`,
+  `1155-oidc-offline-token-exchange`, `userinfo-debug-encode`,
+  `autocomplete`, `manager-api-conf-metadata`,
+  `manager-api-plugin-attributes`, `manager-api-casapp-defaults`,
+  `manager-api-cas-srv`, `session-explorer-regexp`. `web-session`,
+  `bootstrap5`, `fix-oidc-redirect` and `saml-idp-api` are rebased on 2.24
+- `msg-broker-pg` is **not applied**: it needs a rebase on the rewritten
+  `Pg.pm` of 2.24
+- The `linagora-lemonldap-ng-plugin-new-manager` plugin is no longer installed:
+  2.24 ships the new manager, and the plugin conflicts with
+  `liblemonldap-ng-manager-perl` on `attributes-ui.json`
+- Requires `linagora-lemonldap-ng-store` 0.7.4 or later (accepts
+  `liblemonldap-ng-common-perl (<< 2.25.0~)`)
+- Portal: patch Crypt::JWT 0.037 so that other JOSE implementations can
+  decrypt the tokens encrypted with ECDH-ES: the `epk` header is a JSON
+  object (DCIT/perl-Crypt-JWT#47), and the Concat KDF counter is incremented
+  (fixed in Crypt::JWT 0.038), which `A192CBC-HS384` and `A256CBC-HS512` need.
+  To drop once the Debian package has both fixes
 - Answer 404 for unknown .well-known
+- CI: the image jobs are matrix jobs; the published tags do not change. The
+  publish workflow can be started manually on `master`
 
 ## v2.23.4-13 _(2026-12-05)_
 

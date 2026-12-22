@@ -11,7 +11,7 @@ This image is then scalable _(see docker-compose example)_:
 
 - `stable`: alias of `lts-2.21`, the current LTS release
 - `stable-no-s6`: the same without [S6-overlay](https://github.com/just-containers/s6-overlay)
-- `2.x.x`: versioned lemonldap-ng\* packages from Debian backports
+- `2.x.x`: versioned lemonldap-ng\* packages built from the upstream release
 - `2.x.x-no-s6`: the same without [S6-overlay](https://github.com/just-containers/s6-overlay)
 
 You can also use the same tags with suffix "-hiperf" to use the portal with

@@ -26,8 +26,8 @@ Image uses [S6 overlay](https://github.com/just-containers/s6-overlay) except
 PostgreSQL database, based on [postgres:trixie](https://hub.docker.com/_/postgres).
 
 [LemonLDAP::NG](https://lemonldap-ng.org) is installed using
-[Debian backports packages](https://backports.debian.org/), so using the
-last published version.
+Debian packages built from the upstream release (see
+[llng-packages](./llng-packages)), so using the last published version.
 
 You can also use [dev](./dev) to build an image using the upstream repository.
 Set `BRANCH` to choose the upstream branch to clone.

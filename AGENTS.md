@@ -5,10 +5,11 @@ this repository.
 
 ## 0. In one sentence
 
-This repository **does not build LemonLDAP::NG from [source](https://gitlab.ow2.org/lemonldap-ng/lemonldap-ng)**: it builds Docker
-images from the [**Debian packages** of LemonLDAP::NG](https://tracker.debian.org/pkg/lemonldap-ng), adds the **[Linagora
-plugins](https://linagora.github.io/lemonldap-ng-plugins/)**, and applies **backport patches** for features or fixes that are not
-yet in the Debian version being used.
+This repository builds Docker images from **Debian packages of LemonLDAP::NG**
+(on `master`, compiled from the [upstream release tag](https://gitlab.ow2.org/lemonldap-ng/lemonldap-ng);
+on `lts-2.21`, the [packages published by Debian](https://tracker.debian.org/pkg/lemonldap-ng)), adds the **[Linagora
+plugins](https://linagora.github.io/lemonldap-ng-plugins/)**, and applies **patches** for features or fixes that are not
+yet in the version being used.
 
 Practical consequence: you will not find the LLNG source code here. You will
 find Dockerfiles, initialization scripts, patches and the publishing
@@ -18,22 +19,22 @@ configuration.
 
 ## 1. The two release branches
 
-The two branches to know are `master` and `lts-2.21`. Other branches (`exp`,
-`experimental`, `gh-pages`, work branches) may exist: do not use them as a
-release base.
+The two branches to know are `master` and `lts-2.21`. Other branches (`dev`,
+`exp`, `experimental`, `gh-pages`, work branches) may exist: do not use them as
+a release base.
 
 | Topic                                     | `master`                                         | `lts-2.21`                                              |
 | ----------------------------------------- | ------------------------------------------------ | ------------------------------------------------------- |
-| Role                                      | Current 2.23.x line                              | 2.21.x LTS, supported until 2030                        |
-| Debian base                               | Debian 13 `trixie` + `trixie-backports`          | Debian 13 `trixie` stable                               |
-| LLNG packages                             | `LLNGDIST=/trixie-backports`                     | `LLNGDIST=` (packages from `trixie`)                    |
-| Version in the workflow                   | `VERSION=2.23.4`, `DOCKERREVISION=6`             | `VERSION=2.21.6`, `DOCKERREVISION=7`                    |
-| Latest tag when this document was written | `v2.23.4-5`                                      | `v2.21.6-7`                                             |
+| Role                                      | Current 2.24.x line                              | 2.21.x LTS, supported until 2030                        |
+| Debian base                               | Debian 13 `trixie`                               | Debian 13 `trixie` stable                               |
+| LLNG packages                             | Built from the upstream release tag              | `LLNGDIST=` (packages from `trixie`)                    |
+| Version in the workflow                   | `VERSION=2.24.0`, `DOCKERREVISION=1`             | `VERSION=2.21.6`, `DOCKERREVISION=7`                    |
+| Latest tag when this document was written | `v2.23.4-13`                                     | `v2.21.6-7`                                             |
 | Public Docker tags                        | `latest`, version, version-trixie, suffixes      | `lts-2.21`, `stable`, version, version-trixie, suffixes |
 | Helm channel                              | `helm/latest`                                    | `helm/lts-2.21`                                         |
 | Linagora plugins                          | Full stack (store + Debian packages)             | Minimal: mostly `lang-mn`                               |
-| Manager                                   | Manager API, `new-manager`, `bootstrap5` skin    | Classic manager, plus `manager-lite/`                   |
-| Patches                                   | `2.23.3.patch`, `2.23.4.patch` + feature patches | `2.21.5.patch` + patches named after MRs/issues         |
+| Manager                                   | Manager API, new manager, `bootstrap5` skin      | Classic manager, plus `manager-lite/`                   |
+| Patches                                   | Feature patches only                             | `2.21.5.patch` + patches named after MRs/issues         |
 
 The version values above are indicative: the **source of truth** is the `env:`
 block of `.github/workflows/docker-publish.yml` on the branch in question.
@@ -42,8 +43,9 @@ block of `.github/workflows/docker-publish.yml` on the branch in question.
 
 - `lts-2.21` tracks the version that Debian stable supports until 2030. It is
   deliberately kept close to vanilla LLNG, with few plugins, to minimize risk.
-- `master` tracks the newer version through `trixie-backports` and carries the
-  full Linagora stack (OIDC plugins, Open Bastion, new manager, etc.).
+- `master` tracks the latest upstream release, without waiting for the Debian
+  backports, and carries the full Linagora stack (OIDC plugins, Open Bastion,
+  etc.).
 - `stable` is a Docker alias for the last LTS _(`lts-2.21` for now)_, not for
   `master`.
 
@@ -61,7 +63,7 @@ in both branches, check the diff and the `for p in ...` loop of the relevant
 Dockerfile.
 
 Patches are **branch-specific**: paths, Perl versions and LLNG APIs differ
-between 2.21 and 2.23. A patch from `master` almost never applies as-is to
+between 2.21 and 2.24. A patch from `master` almost never applies as-is to
 `lts-2.21`, and vice versa.
 
 ### 1.3 Versioning, tags and releases
@@ -82,9 +84,8 @@ from these variables, not from the tag name.
 A tag reads as `<LLNG base>-<Docker revision>`:
 
 - `2.23.4` is the LemonLDAP::NG version the image is functionally based on.
-  It is usually the Debian package version, but it can also be a version
-  reconstituted by applying patches to an older Debian package: what matters
-  is the LLNG behavior actually embedded in the image, not the package version
+  It is usually the package version, but it can also be a version reconstituted
+  by applying patches to an older package (LTS): what matters is the LLNG behavior actually embedded in the image, not the package version
   alone.
 - `6` is the Docker revision: the 6th published state built on that LLNG
   base. It is not a patch number and not "the 6th patch"; it increments for
@@ -153,34 +154,31 @@ Regular Debian packages (nginx, `liblasso-perl`, `libnet-ldap-perl`,
 PostgreSQL 17, etc.) come from `trixie` stable. Only LLNG packages use the
 `${LLNGDIST}` suffix.
 
-### 2.2 LemonLDAP::NG: Debian source, not upstream source
+### 2.2 LemonLDAP::NG packages
 
-The `liblemonldap-ng-*-perl`, `lemonldap-ng-fastcgi-server`,
-`lemonldap-ng-uwsgi-app` and `lemonldap-ng-doc` packages come from the Debian
-repositories. Their Debian source is maintained by the Debian Perl Team on
-Salsa:
-
-<https://salsa.debian.org/perl-team/modules/packages/lemonldap-ng>
-
-branch `trixie` (with the backports variant used by `master`).
-
-So the flow is:
+#### `master`: upstream release tag
 
 ```text
-upstream LLNG (GitLab) / Salsa Debian
-        -> Debian package (trixie or trixie-backports)
-        -> APT repository
-        -> Docker image built by this repository
+upstream LLNG tag v${VERSION} (GitLab archive API)
+        -> ./build-llng-packages (make debian-packages, in the llng-packages/ pod)
+        -> llng-debs/*.deb, version ${VERSION}-1
+        -> local APT repository baked into base and base-no-s6
+        -> child images (portal, manager, ...)
 ```
 
-This repository only intervenes at the last step, plus the catch-up patches.
+The local repository is pinned above Debian (priority 1001), so `LLNGDIST` is
+empty and the `trixie-backports` or `+deb13uN` packages are never used. There is
+no second version to maintain: the tag is derived from `VERSION` in the
+workflow. Pre-releases can be built from a branch: see
+[llng-packages/README.md](./llng-packages/README.md).
 
-- `lts-2.21`: `ENV LLNGDIST=` → packages from `trixie` stable (2.21.x).
-- `master`: `ENV LLNGDIST="/trixie-backports"` → newer packages (2.23.x)
-  from `trixie-backports`.
+#### `lts-2.21`: Debian packages
 
-Do not "fix" `LLNGDIST` on the LTS to use backports: that would change the LLNG
-version and therefore the support contract.
+The packages come from `trixie` stable (`ENV LLNGDIST=`). Their source is
+maintained by the Debian Perl Team on
+[Salsa](https://salsa.debian.org/perl-team/modules/packages/lemonldap-ng),
+branch `trixie`. Do not "fix" `LLNGDIST` on the LTS to use backports: that would
+change the LLNG version and therefore the support contract.
 
 ### 2.3 Linagora plugins and Open Bastion
 
@@ -197,7 +195,8 @@ That repository publishes:
 
 The `portal`, `uwsgi-portal` and `manager` Dockerfiles install the
 `linagora-lemonldap-ng-plugin-*` packages directly. `full` inherits the portal
-stack and adds `new-manager`.
+stack. The `new-manager` plugin is not installed: LLNG 2.24 ships it, and the
+plugin conflicts with `liblemonldap-ng-manager-perl`.
 
 **Four plugins come from Open Bastion**:
 
@@ -263,7 +262,8 @@ Notes:
   adapt it before adding it;
 - external branches and URLs move. The authoritative LLNG version is the
   `VERSION` value in `.github/workflows/docker-publish.yml`, and the
-  authoritative installed package is whatever the Dockerfile installs;
+  authoritative installed package is whatever the Dockerfile installs (on
+  `master`, the packages of `llng-debs/`);
 - when a link and the local files disagree, the local files win.
 
 ---
@@ -289,7 +289,10 @@ Notes:
 | `helm/`                          | Helm chart (manager, portal, cronjob)                     |
 | `.github/workflows/`             | Build, tests, Docker and Helm publishing                  |
 | `.github/actions/docker-common/` | Composite build/publish action                            |
+| `build-llng-packages`            | Builds the LLNG packages from the upstream release        |
+| `llng-packages/`                 | Build pod used by `build-llng-packages`                   |
 | `build-all`                      | Local build and test of all images                        |
+| `bump-version`                   | Changes the version everywhere it is written              |
 | `transform`                      | Converts an upstream patch to the Debian installed layout |
 | `tools/sessions/`                | Session storage maintenance scripts, not in the images    |
 | `Changes.md`                     | Version changelog, to update on every change              |
@@ -307,6 +310,8 @@ Logical order:
 ```text
 pg (independent)
 webpubsub (independent, Alpine)
+
+build-llng-packages -> llng-debs/ -> base, base-no-s6
 
 base
  ├── portal ──── full
@@ -350,6 +355,8 @@ sync.
 
 ### `base`
 
+- creates the local APT repository from `llng-debs/` (inherited by the child
+  images);
 - installs the LLNG packages and Perl dependencies;
 - installs S6 overlay (except in `base-no-s6`);
 - copies the `llng` OIDC client;
@@ -382,10 +389,9 @@ Default variable values are in the `ENV` block of `base/Dockerfile`. The
 ### `manager` and `full`
 
 - nginx + manager;
-- `manager` installs the full Linagora plugin stack, including `new-manager`
-  on master;
-- `full` inherits the portal plugin stack, adds the manager, then installs
-  `new-manager` after the patches;
+- `manager` installs the full Linagora plugin stack;
+- `full` inherits the portal plugin stack and adds the manager;
+- the new manager comes from LLNG itself since 2.24;
 - manager patches, then rebuild of the manager files
   (`struct.json`, `conftree.js`, `Attributes.pm`, etc.) via
   `lemonldap-ng-store rebuild`;
@@ -410,13 +416,13 @@ This is the most important and most fragile part of the repository.
 
 The Debian packages contain a frozen version of LLNG. Linagora needs:
 
-- upstream fixes not yet released in the Debian version;
+- upstream fixes not yet released in the packaged version;
 - features from newer LLNG versions backported;
 - Linagora-specific needs (Manager API, SAML, CrowdSec, peering, plugins,
   etc.);
-- security fixes (CVEs) ahead of the Debian release.
+- security fixes (CVEs) ahead of the release.
 
-Rather than rebuilding the Debian packages, the repository applies diffs
+Rather than patching the package sources, the repository applies diffs
 directly to the files installed by those packages, inside the Docker image.
 
 ### 6.2 Where patches live and how they are applied
@@ -453,34 +459,33 @@ before writing a patch.
 
 ### 6.3 Patch families
 
-1. **Version patches**: `2.23.3.patch`, `2.23.4.patch` on master;
-   `2.21.5.patch` on the LTS.
-   They import the changes from the previous LLNG version to the target
+1. **Version patches** (LTS only): `2.21.5.patch`.
+   They import the changes from the packaged LLNG version to the target
    version, split by component (`base`, `portal`, `manager`, `full`). They
-   must be regenerated on every LLNG update.
+   must be regenerated on every LLNG update. `master` does not need them: its
+   packages are built from the target version.
 
 2. **Upstream backports**: features or fixes taken from a newer version or a
    GitLab MR. The header often contains
    `Upstream: https://gitlab.ow2.org/...`.
-   Examples: `ldap-filter-escape.patch` (MR !1113), `ppolicy.patch`
-   (backport !1117), `adminlogout-hashed.patch`, `oidc-rfc-compliance.patch`,
-   `manager-api-*.patch`.
+   Examples: `choice-json.patch` (MR !1198), `manager-api-*.patch`.
 
 3. **Linagora-specific needs**: features or settings specific to Linagora,
    sometimes with no upstream equivalent: `saml-idp-api.patch`,
    `samlStrictIdpSelection.patch`, `crowdsec-stats.patch`,
-   `mn-translations.patch`, `new-manager` integration, etc.
+   `mn-translations.patch`, etc.
 
-4. **Operational fixes**: `fix-mail-mime.patch`, `msg-broker-pg.patch`,
-   `crowdsec-onreload.patch`, `conf-cache.patch` (LTS), etc.
+4. **Operational fixes**: `fix-mail-mime.patch`, `crypt-jwt-ecdh-es.patch`,
+   `conf-cache.patch` (LTS), etc. `msg-broker-pg.patch` is kept in `base/` but
+   **not applied** on `master`: it needs a rebase on the `Pg.pm` of LLNG 2.24.
 
 5. **Older patches named after MRs/issues** (mostly on `lts-2.21`):
    `708-sid-in-userinfo.patch`, `717-introspection.patch`,
    `718-iat-and-nbf-in-at.patch`, `722-adminlogout.patch`,
    `779-mail2f-api.patch`, `874-geoip.patch`, `875-externalMenu.patch`,
    `3452-sessionexplorer.patch`, etc.
-   On master, many of them have been replaced by store plugins or folded into
-   the version patches.
+   On master, many of them have been replaced by store plugins or merged
+   upstream.
 
 Policy: **if a feature already exists as a plugin/store entry, prefer the
 plugin over a patch**. Patches must remain the exception, not become a fork.
@@ -540,7 +545,7 @@ repository-specific patches and may leave unsuitable paths.
   applied patch can create them.
 - **A patch must be minimal and documented**: an `Upstream:` header when
   applicable, otherwise a comment explaining the Linagora need.
-- **Delete obsolete patches** as soon as the Debian version or a plugin
+- **Delete obsolete patches** as soon as the LLNG version or a plugin
   includes them. Update `Changes.md` accordingly.
 
 ---
@@ -572,7 +577,7 @@ diff -Nur /tmp/orig/usr /usr > /tmp/my.patch
 
 ### 7.2 Removing a patch
 
-1. Verify that the Debian version or the plugin now provides the behavior.
+1. Verify that the LLNG version or the plugin now provides the behavior.
 2. Remove the line from the `for p in ...` loop.
 3. Delete the file from all copies.
 4. Rebuild and check that the associated non-regression test passes.
@@ -580,15 +585,20 @@ diff -Nur /tmp/orig/usr /usr > /tmp/my.patch
 
 ### 7.3 Updating LemonLDAP::NG
 
-1. Check the version available in `trixie` or `trixie-backports`.
-2. Run `./bump-version X.Y.Z` (sets `VERSION`, restarts `DOCKERREVISION` at 1,
-   aligns the Helm chart and opens the `Changes.md` section).
-3. Regenerate the version patches (`2.x.y.patch`) by comparing installed
-   files between the old and new versions, split by component.
-4. Rebase or remove feature patches that are no longer needed.
+1. Check that the version exists: upstream tag `vX.Y.Z` (`master`), package in
+   `trixie` (LTS).
+2. Run `./bump-version X.Y.Z` (sets `VERSION`, which also selects the upstream
+   tag, restarts `DOCKERREVISION` at 1, aligns the Helm chart and opens the
+   `Changes.md` section).
+3. LTS only: regenerate the version patches (`2.x.y.patch`) by comparing
+   installed files between the old and new versions, split by component.
+4. Rebase the feature patches, and remove those that are now upstream. Check
+   that the Linagora store and plugins accept the new version.
 5. Check the application order and conflicts.
 6. Fill `Changes.md`, then run `./bump-version --release`.
-7. Run `./build-all` (or at least the impacted images).
+7. Run `./build-all`: it rebuilds the packages when `llng-debs/` is in another
+   version. `pr.yml` ignores `.github/**`: if only `VERSION` changed, start it
+   manually.
 8. Tag `v${VERSION}-${DOCKERREVISION}` and push the tag.
 
 ### 7.4 Updating plugins
@@ -643,6 +653,10 @@ PORTALBASE=yadd/lemonldap-ng-portal:latest
 
 So you must build `base` before `portal`, and `portal` before `full`.
 
+When `base` is in the list, `build-all` first checks that `llng-debs/` contains
+the version of the workflow, otherwise it runs `./build-llng-packages`, then
+refreshes `base/llng-debs/` and `base-no-s6/llng-debs/`.
+
 Tests:
 
 - `build-all` runs `./test` in each image that has one, except `full`;
@@ -670,25 +684,31 @@ it locally only, never to validate a release.
 
 | File                                   | Trigger                                               | Purpose                                                       |
 | -------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------- |
-| `.github/workflows/docker-publish.yml` | push to the release branch + `v*` tags                | check-tag, full build/test, image build/push, Helm publishing |
+| `.github/workflows/docker-publish.yml` | push to the release branch + `v*` tags                | check-tag, packages, build/test, image push, Helm publishing  |
 | `.github/workflows/pr.yml`             | push to work branches (`workflow_dispatch` on master) | `./build-all`                                                 |
 | `.github/workflows/trivy.yml`          | after the publish workflow + weekly                   | vulnerability scan                                            |
 | `.github/workflows/hadolint.yml`       | master push/PR + weekly                               | Dockerfile lint                                               |
 
 `docker-publish.yml` runs:
 
-1. `check-tag`: the tag must match `v${VERSION}-${DOCKERREVISION}`;
-2. `test`: `.github/helm-version.sh --check` (Helm files aligned with
+1. `check-tag`: the tag must match `v${VERSION}-${DOCKERREVISION}` (and a manual
+   run must be on `master`);
+2. `build-llng-packages`: builds the LLNG packages once and uploads them as the
+   `llng-debs` artifact, used by `test` and by the base images;
+3. `test`: `.github/helm-version.sh --check` (Helm files aligned with
    `VERSION-DOCKERREVISION`), then `./build-all`;
-3. build and push of each image, with job dependencies (base before
-   portal/manager, portal before full);
-4. `publish-helm` only on tags, after the `-no-s6` images.
+4. build and push: `pg`, `pubsub-server` and the two base images, then the
+   `build-and-push-images` matrix (all images based on them), then the
+   `build-and-push-full` matrix (based on the portal image). To add an image or
+   a variant, add a matrix line;
+5. `publish-helm` only on tags, after the whole `build-and-push-images` matrix.
 
 The `.github/actions/docker-common` composite action handles:
 
 - buildx and QEMU;
 - Docker Hub login;
-- tags;
+- the `llng-debs` artifact (`LLNG_DEBS`, base images only);
+- tags (the `release` scheme; `TAG_STYLE: dev` publishes only `dev` tags);
 - multi-arch on tags (`amd64`, `arm64`, `arm/v7`, `s390x`);
 - `-no-s6` and `-non-root` variants;
 - updating the image README on Docker Hub.
@@ -735,7 +755,7 @@ The chart is **not** published on a simple branch push, only on a tag.
 
 1. **Identify the branch and LLNG version before any modification.**
    `master` and `lts-2.21` do not have the same packages, patches or plugins.
-2. **Work on the files installed by Debian**, not on an upstream clone. A
+2. **Work on the files installed by the Debian packages**, not on an upstream clone. A
    patch must apply with `patch -p1` inside the image.
 3. **Prefer a plugin/store entry over a new patch** when the feature already
    exists.
@@ -758,7 +778,7 @@ The chart is **not** published on a simple branch push, only on a tag.
 
 ```bash
 # Show the branch version and revision
-sed -n '1,10p' .github/workflows/docker-publish.yml
+sed -n '7,14p' .github/workflows/docker-publish.yml
 
 # Show an image's patches and their order
 grep -n -A30 'for p in' portal/Dockerfile
@@ -771,6 +791,9 @@ grep -n 'linagora-lemonldap-ng-plugin' portal/Dockerfile
 
 # Local build
 LIST="base portal" ./build-all
+
+# Rebuild the LLNG packages
+./build-llng-packages
 
 # Check duplicated patches (same check as build-all)
 diff <(cd base && md5sum *.patch | sort) \
@@ -792,15 +815,16 @@ git tag -l "v${VERSION}-${DOCKERREVISION}"
 ## 12. Mental summary
 
 ```text
-Debian trixie (stable) + trixie-backports (master)
+Debian trixie
         |
-        +-- LLNG packages (Debian Salsa source, trixie branch)
+        +-- LLNG packages (master: built from the upstream tag;
+        |                  LTS: Debian trixie)
         +-- Linagora plugin packages (4 of them from Open Bastion)
         |
         v
 Dockerfiles (base -> portal/manager -> full)
         |
-        +-- version patches / backports / Linagora-specific needs
+        +-- backports / Linagora-specific needs
         +-- S6 init scripts or /start
         |
         v

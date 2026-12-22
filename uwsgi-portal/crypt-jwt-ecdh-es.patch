@@ -1,0 +1,30 @@
+--- a/usr/share/perl5/Crypt/JWT.pm
++++ b/usr/share/perl5/Crypt/JWT.pm
+@@ -403,12 +403,14 @@
+   }
+   elsif ($alg =~ /^ECDH-ES\+A(128|192|256)KW$/) {
+     $key = _prepare_ecdh_key($key);
+-    ($ecek, $hdr->{epk}) = ecdhaes_key_wrap($key, $cek, $alg, $hdr->{apu}, $hdr->{apv});
++    ($ecek, my $epk) = ecdhaes_key_wrap($key, $cek, $alg, $hdr->{apu}, $hdr->{apv});
++    $hdr->{epk} = decode_json($epk); # RFC 7518 section 4.6.1.1: a JSON object, not a string
+     return ($cek, $ecek);
+   }
+   elsif ($alg eq 'ECDH-ES') {
+     $key = _prepare_ecdh_key($key);
+-    ($cek, $hdr->{epk}) = ecdh_key_wrap($key, $enc, $hdr->{apu}, $hdr->{apv});
++    ($cek, my $epk) = ecdh_key_wrap($key, $enc, $hdr->{apu}, $hdr->{apv});
++    $hdr->{epk} = decode_json($epk); # RFC 7518 section 4.6.1.1: a JSON object, not a string
+     return ($cek, '');
+   }
+   croak "JWE: unknown alg '$alg'";
+--- a/usr/share/perl5/Crypt/KeyWrap.pm
++++ b/usr/share/perl5/Crypt/KeyWrap.pm
+@@ -239,7 +239,7 @@
+   $count++ if ($key_size % $hsize) > 0;
+   my $data = '';
+   for my $i (1..$count) {
+-    $data .= digest_data('SHA256', pack("N", 1) .
++    $data .= digest_data('SHA256', pack("N", $i) .
+                                    $shared_secret .
+                                    pack("N", length($algorithm)) . $algorithm .
+                                    pack("N", length($apu)) . $apu .

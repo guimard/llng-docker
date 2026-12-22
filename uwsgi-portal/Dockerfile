@@ -71,24 +71,15 @@ RUN set -e && for p in \
     779-mail2f-api.patch \
     crowdsec-stats.patch \
     autoloader.patch \
-    2.23.3.patch \
-    2.23.4.patch \
     bootstrap5.patch \
     fix-mail-mime.patch \
-    crowdsec-onreload.patch \
     mn-translations.patch \
-    adminlogout-hashed.patch \
-    ldap-filter-escape.patch \
-    ppolicy.patch \
-    oidc-rfc-compliance.patch \
     samlStrictIdpSelection.patch \
     fix-oidc-redirect.patch \
-    1155-oidc-offline-token-exchange.patch \
     cas-srv-options.patch \
-    persistent-session-read-only.patch \
-    userinfo-debug-encode.patch \
     choice-json.patch \
     well404.patch \
+    crypt-jwt-ecdh-es.patch \
     ; do echo patch $p && patch -p1 < $p || exit 1; done && \
     rm -f /usr/share/lemonldap-ng/portal/htdocs/static/common/js/carousel.min.js && \
     ln -s carousel.js /usr/share/lemonldap-ng/portal/htdocs/static/common/js/carousel.min.js && \

@@ -1,0 +1,90 @@
+#!/bin/bash
+#
+# Build the LemonLDAP::NG Debian packages from the upstream sources. The
+# packages are written to ./llng-debs and then installed by base/ and
+# base-no-s6/ from a local APT repository.
+#
+# Usage:
+#   ./build-llng-packages                  released version (upstream tag)
+#   ./build-llng-packages --print-version  only print the package version
+#                                          that these variables produce
+#   LLNG_SRC=~/dev/lemonldap ./build-llng-packages
+#   LLNG_VERSION=2.24.1 BRANCH=v2.24 ./build-llng-packages
+#                                          pre-release, from a branch
+#
+# Variables:
+#   LLNG_VERSION    upstream version to build  (default: VERSION in
+#                   .github/workflows/docker-publish.yml)
+#   BRANCH          upstream tag or branch     (default: v$LLNG_VERSION, the
+#                   release tag)
+#   VERSION_SUFFIX  appended to the version    (default: empty for the release
+#                   tag, else ~devYYYYMMDD)
+#   LLNG_API        GitLab archive API URL     (default: project 181)
+#   LLNG_SRC        local checkout to export instead of downloading
+#   OUT             output directory           (default: llng-debs)
+#
+# The GitLab web/git endpoints answer 403 to non-browser clients (Anubis),
+# but the API archive endpoint works, so it is the default source.
+#
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+workflow="$here/.github/workflows/docker-publish.yml"
+LLNG_VERSION="${LLNG_VERSION:-$(sed -n 's/^  VERSION: *//p' "$workflow")}"
+if [ -z "$LLNG_VERSION" ]; then
+	echo "Unable to read VERSION from $workflow" >&2
+	exit 1
+fi
+BRANCH="${BRANCH:-v$LLNG_VERSION}"
+if [ "$BRANCH" = "v$LLNG_VERSION" ]; then
+	VERSION_SUFFIX="${VERSION_SUFFIX-}"
+else
+	VERSION_SUFFIX="${VERSION_SUFFIX-~dev$(date +%Y%m%d)}"
+fi
+LLNG_API="${LLNG_API:-https://gitlab.ow2.org/api/v4/projects/181/repository/archive.tar.gz}"
+LLNG_SRC="${LLNG_SRC:-}"
+OUT="${OUT:-llng-debs}"
+
+case "${1:-}" in
+"") ;;
+--print-version)
+	echo "${LLNG_VERSION}${VERSION_SUFFIX}-1"
+	exit 0
+	;;
+*)
+	echo "Unknown argument: $1" >&2
+	exit 1
+	;;
+esac
+
+echo "==> Building the package pod"
+docker build -t llng-packages-builder "$here/llng-packages"
+
+src="$(mktemp -d)"
+trap 'rm -rf "$src"' EXIT
+
+if [ -n "$LLNG_SRC" ]; then
+	echo "==> Exporting $LLNG_SRC ($BRANCH)"
+	git -C "$LLNG_SRC" archive "$BRANCH" | tar -x -C "$src"
+else
+	echo "==> Downloading $LLNG_API?sha=$BRANCH"
+	curl -fsSL "$LLNG_API?sha=$BRANCH" |
+		tar -xzf - --strip-components=1 -C "$src"
+fi
+
+rm -rf "$OUT"
+mkdir -p "$OUT"
+
+echo "==> Building the Debian packages"
+docker run --rm \
+	--user "$(id -u):$(id -g)" \
+	-e HOME=/tmp \
+	-v "$src:/src:ro" \
+	-v "$(cd "$OUT" && pwd):/out" \
+	-e LLNG_VERSION="$LLNG_VERSION" \
+	-e VERSION_SUFFIX="$VERSION_SUFFIX" \
+	llng-packages-builder
+
+echo
+echo "==> Packages in $OUT:"
+ls -l "$OUT"
