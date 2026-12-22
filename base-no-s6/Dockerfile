@@ -138,6 +138,7 @@ RUN echo "# Install packages from ${DEBIAN_VERSION} (${LLNGDIST})" && \
     perl -i -pe 's/\r//g' /usr/share/perl5/Lemonldap/NG/Common/Conf/DefaultValues.pm && \
     echo "#patch msg-broker-pg.patch" && patch -p1 <msg-broker-pg.patch && \
     echo "#patch web-session.patch" && patch -p1 <web-session.patch && \
+    echo "#patch 4063-protect-session.patch" && patch -p1 <4063-protect-session.patch && \
     echo rm -f *.patch && \
     cd /usr/bin && \
     perl -i -pe 's/bootstrap/bootstrap5/;s/"portalSkinBackground"\s*:\s*"[^"]+"/"portalSkinBackground":""/' /var/lib/lemonldap-ng/conf/lmConf-1.json && \
