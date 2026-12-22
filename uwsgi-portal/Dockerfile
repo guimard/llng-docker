@@ -37,7 +37,7 @@ RUN echo "# Install nginx and portal libs" && \
 COPY *.patch /
 
 RUN set -e && for p in \
-    appgrid.patch app-scope.patch ignorepollers.patch \
+    ignorepollers.patch \
     fixedLogout.patch \
     matrix-token.patch redirect-ajax.patch \
     getreftoken.patch 708-sid-in-userinfo.patch \
