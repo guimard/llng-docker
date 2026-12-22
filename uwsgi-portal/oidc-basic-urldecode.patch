@@ -1,0 +1,31 @@
+Decode the client_id and client_secret of client_secret_basic: RFC 6749
+section 2.3.1 form-urlencodes them before the base64 encoding, and some
+clients encode "-", "_", ".", "~"... (oauth4webapi, used by openid-client
+and express-openid-connect; mod_auth_openidc). Without it, a client_id
+such as "ldap-rest" is received as "ldap%2Drest" and the client is unknown.
+
+Upstream: fixed in 2.23.0 (c63e922288, 807bbf25ae, 2996c5be5b)
+
+--- a/usr/share/perl5/Lemonldap/NG/Portal/Lib/OpenIDConnect.pm
++++ b/usr/share/perl5/Lemonldap/NG/Portal/Lib/OpenIDConnect.pm
+@@ -22,6 +22,7 @@
+ use Scalar::Util qw/looks_like_number/;
+ use URI;
+ use URI::QueryParam;
++use URI::Escape qw(uri_unescape);
+ use Mouse;
+ use Crypt::URandom;
+ use URI;
+@@ -1964,6 +1965,12 @@
+         };
+         $self->logger->error("Bad authentication header: $@") if ($@);
+ 
++        # RFC 6749 section 2.3.1: client_id and client_secret are
++        # form-urlencoded before being base64-encoded (oauth4webapi encodes
++        # "-", "_", "."...)
++        $client_id     = uri_unescape($client_id);
++        $client_secret = uri_unescape($client_secret);
++
+         # Using multiple methods is an error
+         if (
+             ( $req->param('client_id') and $req->param('client_secret') )
