@@ -52,6 +52,7 @@
 - CI: a `v*` tag that does not match `VERSION-DOCKERREVISION` is refused
   (`check-tag` job, as on master). v2.21.6-15 had republished the 2.21.6-14
   images
+- CI: the image jobs are grouped into matrix jobs, as on master
 - `722-adminlogout.patch` rebased; `ldap-filter-escape.patch` removed, now in
   the Debian package
 - Twake::AppAccounts: use `stamp($req)`
