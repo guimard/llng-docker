@@ -1,6 +1,6 @@
 # Changes
 
-## v2.24.0-1 _(unreleased)_
+## v2.24.0-1 _(2026-12-22)_
 
 - LemonLDAP::NG 2.24.0. The images are now built from Debian packages compiled
   from the upstream release tag (`make debian-packages`) instead of the Debian
