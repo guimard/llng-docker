@@ -64,13 +64,18 @@ elsif ( $command eq 'set' or $command eq 'setDomain' or $command eq 'setkey' ) {
             my $realVal = $val;
             if ( $val =~ /^[\{\[].*[\]\}]$/s ) {
                 $realVal = eval { JSON::from_json($val) };
-                die "Bad value for $ARGV[1]: $@" if $@;
+                if ($@) {
+
+                    # The JSON error quotes the value: keep only its reason
+                    my $err = $@ =~ s/\s*\(before .*//sr;
+                    die "Bad value for $offset$key: $err\n";
+                }
             }
             $c->{$key} = $realVal;
             $confAcc->saveConf( $conf, force => 1, cfgNumFixed => 1 );
-            print STDERR "Key $offset$key updated from "
-              . $c->{$key}
-              . " to $val\n";
+
+            # Never print the values: they may be secrets
+            print STDERR "Key $offset$key updated\n";
         }
     }
     elsif ( $command eq 'setDomain' ) {

@@ -217,7 +217,7 @@ KEYS=`(env | grep OVERRIDE || true) | sed -e 's/=.*$//'`
 for key in `(env | grep OVERRIDE || true) | sed -e 's/=.*$//'`; do
     KEYNAME=${key#OVERRIDE_}
     VAL=$(eval "echo \$$key")
-    echo "Set $KEYNAME to $VAL"
+    echo "Set $KEYNAME"
     /usr/share/docker-llng/updateConf set `echo $KEYNAME|perl -pe 's/_/\n/g'` "$VAL"
 done
 

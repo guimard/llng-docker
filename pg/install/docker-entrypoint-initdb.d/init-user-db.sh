@@ -98,11 +98,10 @@ if test -e /llng-conf/conf.json; then
 		$a=~s/'\''/'\'\''/g;
 		$a =~ s/\\\\/\\\\\\\\/g;
 		print $a;'`
-	echo "set val '$SERIALIZED'" >&2
 	psql -v ON_ERROR_STOP=1 $POSTGRES_HOST $POSTGRES_PORT --username "$USER" --dbname "$DATABASE" <<-EOSQL
 	\\set val '$SERIALIZED'
 	INSERT INTO $TABLE (cfgNum, data) VALUES (1, :'val');
-	SELECT * FROM $TABLE;
+	SELECT cfgNum FROM $TABLE;
 	\\unset val
 EOSQL
 fi

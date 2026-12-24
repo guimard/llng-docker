@@ -2,6 +2,11 @@
 
 ## v2.21.7-2 _(UNRELEASED)_
 
+- Start-up scripts no longer write configuration values to the container logs:
+  they could contain secrets (database and LDAP passwords, private keys,
+  `CROWDSEC_KEY`, `OVERRIDE_*` values, and the whole `/llng-conf/conf.json` when
+  the database is initialized). Only the names of the modified keys are logged.
+  **If your logs are collected or shared, consider changing these secrets**
 - Pub/Sub server (`webpubsub` image, and `pubsubWebServer` in the base images)
   updated to the version of LemonLDAP::NG 2.24.0: non-blocking I/O, a client
   that sends an incomplete request can no longer freeze the server (#3829)
