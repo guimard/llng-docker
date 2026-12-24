@@ -112,7 +112,7 @@ RUN echo "# Install packages from ${DEBIAN_VERSION} (${LLNGDIST})" && \
     libdbi-perl libdbd-pg-perl libnet-cidr-perl \
     libhttp-parser-xs-perl liblwp-protocol-https-perl libstring-random-perl \
     libconvert-base32-perl libnet-ldap-perl libxml-libxml-perl libxml-simple-perl \
-    libdbd-cassandra-perl libprotocol-websocket-perl \
+    libdbd-cassandra-perl libprotocol-websocket-perl libregexp-common-perl \
     libredis-perl libyaml-perl libencode-perl liblwpx-paranoidagent-perl patch && \
     rm -f /tmp/libweb-session-perl_*.deb && \
     apt-get autoremove -y && apt-get clean && rm -rf /var/lib/apt/lists/* && \
