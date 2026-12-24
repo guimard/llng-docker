@@ -2,6 +2,11 @@
 
 ## v2.24.0-2 _(UNRELEASED)_
 
+- Start-up scripts no longer write configuration values to the container logs:
+  they could contain secrets (database and LDAP passwords, private keys,
+  `CROWDSEC_KEY`, `OVERRIDE_*` values, and the whole `/llng-conf/conf.json` when
+  the database is initialized). Only the names of the modified keys are logged.
+  **If your logs are collected or shared, consider changing these secrets**
 - Update DBD::Patroni to 0.04: `SELECT ... FOR UPDATE` and all the statements
   of a transaction go to the leader, and a statement is no longer replayed on a
   new connection when the leader is lost inside a transaction. A connection

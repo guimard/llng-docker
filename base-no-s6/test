@@ -20,6 +20,19 @@ $COMPOSE run base /usr/share/docker-llng/updateConf get macros | grep ZZ
 $COMPOSE run base /usr/share/docker-llng/updateConf get portal | grep dockertest.com
 $COMPOSE run base grep languages /etc/lemonldap-ng/lemonldap-ng.ini | perl -pe 's/\r//g' | grep -E '^languages *= *en,fr$'
 
+# The start-up logs never contain the values of the configuration
+LOGS=$($COMPOSE run -T -e OVERRIDE_ldapPassword=canary1 \
+	-e CROWDSEC_SERVER=http://crowdsec -e CROWDSEC_KEY=canary2 \
+	-e 'OVERRIDE_exportedHeaders={"test.example.com":{"Auth":"canary3"}}' \
+	-e OVERRIDE_oidcServicePrivateKeySig=canary4 base true 2>&1)
+echo "$LOGS" | grep 'Key ldapPassword updated'
+echo "$LOGS" | grep 'Key crowdsecKey updated'
+if echo "$LOGS" | grep canary; then
+	echo "Secrets found in the start-up logs" >&2
+	exit 1
+fi
+$COMPOSE run base /usr/share/docker-llng/updateConf get ldapPassword | grep canary1
+
 # A configuration still using Apache::Session::Browseable keeps it (containers
 # of an older image may share it) until convert-to-web-session is run
 UC=/usr/share/docker-llng/updateConf
