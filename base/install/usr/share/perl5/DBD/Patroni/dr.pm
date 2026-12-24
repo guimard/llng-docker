@@ -66,8 +66,19 @@ sub connect {
     $ssl_opts{key_file}  = $patroni_ssl_key_file  if $patroni_ssl_key_file;
 
     unless ($patroni_url) {
-        $DBD::Patroni::errstr = 'patroni_url is required';
-        return;
+        return _connect_failed( $drh, 'patroni_url is required' );
+    }
+
+    # Validate parameters before any network access
+    unless ( $patroni_cache_ttl =~ /\A\d+\z/ ) {
+        return _connect_failed( $drh,
+"patroni_cache_ttl must be a non-negative integer (got '$patroni_cache_ttl')"
+        );
+    }
+    if ( $ssl_opts{cert_file} xor $ssl_opts{key_file} ) {
+        return _connect_failed( $drh,
+'patroni_ssl_cert_file and patroni_ssl_key_file must be provided together'
+        );
     }
 
     # Capture the user-supplied host/port (if any) before _build_dsn rewrites
@@ -75,90 +86,7 @@ sub connect {
     my ( $fallback_host, $fallback_port ) =
       DBD::Patroni::_extract_host_port($dsn);
 
-    # Discover cluster (optionally via the driver-level shared cache)
-    my ( $leader, @replicas ) =
-      DBD::Patroni::_discover_cluster_cached( $patroni_url, $patroni_timeout,
-        \%ssl_opts, $patroni_shared_cache, $patroni_cache_ttl );
-
-    # If discovery failed but the DSN provided a host, fall back to it.
-    if ( !$leader && $fallback_host ) {
-        my ( $fb_dbh, $fb_role ) =
-          DBD::Patroni::_connect_fallback( $dsn, $fallback_host,
-            $fallback_port, $user, $pass, $attr, $patroni_url );
-
-        if ($fb_dbh) {
-            my ( $outer, $dbh ) =
-              DBI::_new_dbh( $drh, { Name => $dsn } );
-            $dbh->{patroni_leader_dbh}  = $fb_dbh;
-            $dbh->{patroni_replica_dbh} = $fb_dbh;
-            $dbh->{patroni_config}      = {
-                dsn                  => $dsn,
-                user                 => $user,
-                pass                 => $pass,
-                attr                 => $attr,
-                patroni_url          => $patroni_url,
-                patroni_lb           => $patroni_lb,
-                patroni_timeout      => $patroni_timeout,
-                patroni_ssl_opts     => \%ssl_opts,
-                patroni_shared_cache => $patroni_shared_cache,
-                patroni_cache_ttl    => $patroni_cache_ttl,
-                fallback_host        => $fallback_host,
-                fallback_port        => $fallback_port,
-                degraded             => 1,
-                degraded_role        => $fb_role,
-            };
-            $dbh->STORE( Active     => 1 );
-            $dbh->STORE( AutoCommit => $fb_dbh->{AutoCommit} );
-            return $outer;
-        }
-    }
-
-    unless ($leader) {
-        $DBD::Patroni::errstr = "Cannot discover cluster from: $patroni_url";
-        return;
-    }
-
-    # Build leader DSN
-    my $leader_dsn =
-      DBD::Patroni::_build_dsn( $dsn, $leader->{host}, $leader->{port} );
-
-    # Connect to leader via DBD::Pg
-    my $leader_dbh =
-      DBI->connect( "dbi:Pg:$leader_dsn", $user, $pass,
-        { %$attr, RaiseError => 0, PrintError => 0 } );
-
-    unless ($leader_dbh) {
-        $DBD::Patroni::errstr = "Cannot connect to leader: $DBI::errstr";
-        return;
-    }
-
-    # Connect to replica (if available and not leader_only mode)
-    my $replica_dbh;
-    if ( @replicas && $patroni_lb ne 'leader_only' ) {
-        my $replica = DBD::Patroni::_select_replica( \@replicas, $patroni_lb );
-        if ($replica) {
-            my $replica_dsn = DBD::Patroni::_build_dsn( $dsn, $replica->{host},
-                $replica->{port} );
-
-            $replica_dbh =
-              DBI->connect( "dbi:Pg:$replica_dsn", $user, $pass,
-                { %$attr, RaiseError => 0, PrintError => 0 } );
-        }
-    }
-    $replica_dbh //= $leader_dbh;
-
-    # Create the DBI database handle
-    my ( $outer, $dbh ) = DBI::_new_dbh(
-        $drh,
-        {
-            Name => $dsn,
-        }
-    );
-
-    # Store our private data
-    $dbh->{patroni_leader_dbh}  = $leader_dbh;
-    $dbh->{patroni_replica_dbh} = $replica_dbh;
-    $dbh->{patroni_config}      = {
+    my %config = (
         dsn                  => $dsn,
         user                 => $user,
         pass                 => $pass,
@@ -171,13 +99,39 @@ sub connect {
         patroni_cache_ttl    => $patroni_cache_ttl,
         fallback_host        => $fallback_host,
         fallback_port        => $fallback_port,
-    };
+    );
+
+    # Discover cluster (optionally via the driver-level shared cache) and
+    # connect to leader/replica, or to the DSN host if Patroni is unreachable
+    my ( $conn, $error ) =
+      DBD::Patroni::_connect_cluster( \%config, allow_fallback => 1 );
+    return _connect_failed( $drh, $error ) unless $conn;
+
+    # Create the DBI database handle
+    my ( $outer, $dbh ) = DBI::_new_dbh(
+        $drh,
+        {
+            Name => $dsn,
+        }
+    );
+
+    # Store our private data
+    $dbh->{patroni_config} = \%config;
+    DBD::Patroni::db::_install_connections( $dbh, $conn );
 
     # Copy attributes from leader handle
     $dbh->STORE( Active     => 1 );
-    $dbh->STORE( AutoCommit => $leader_dbh->{AutoCommit} );
+    $dbh->STORE( AutoCommit => $conn->{leader_dbh}{AutoCommit} );
 
     return $outer;
+}
+
+# Report a connect() failure: $DBD::Patroni::errstr and $DBI::errstr
+sub _connect_failed {
+    my ( $drh, $msg ) = @_;
+    $drh->set_err( $DBI::stderr, $msg );
+    $DBD::Patroni::errstr = $msg;
+    return;
 }
 
 sub data_sources {
