@@ -1,5 +1,12 @@
 # LTS 2.21.x Changes
 
+## v2.21.7-2 _(UNRELEASED)_
+
+- Update DBD::Patroni to 0.04: `SELECT ... FOR UPDATE` and all the statements
+  of a transaction go to the leader, and a statement is no longer replayed on a
+  new connection when the leader is lost inside a transaction. A connection
+  failure now returns an error instead of dying when `RaiseError` is off
+
 ## v2.21.7-1 _(2026-12-22)_
 
 - LemonLDAP::NG updated to Debian 2.21.2+ds-1+deb13u6, which has the security
