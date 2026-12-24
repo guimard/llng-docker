@@ -1,5 +1,18 @@
 # LTS 2.21.x Changes
 
+## v2.21.7-2 _(UNRELEASED)_
+
+- Pub/Sub server (`webpubsub` image, and `pubsubWebServer` in the base images)
+  updated to the version of LemonLDAP::NG 2.24.0: non-blocking I/O, a client
+  that sends an incomplete request can no longer freeze the server (#3829)
+- Apache::Session::Browseable Patroni backend 1.3.19: cache of the leader
+  (`PatroniCacheTTL`, 60 seconds by default), delay before calling again a
+  Patroni API that failed (`PatroniCircuitBreakerDelay`, 30 seconds by
+  default), and TLS certificate verification. **This verification is disabled
+  by default here**, unlike upstream, to keep the clusters with self-signed
+  certificates working. Set `PatroniVerifySSL` to `1` to enable it, see
+  `base/README.md`
+
 ## v2.21.7-1 _(2026-12-22)_
 
 - LemonLDAP::NG updated to Debian 2.21.2+ds-1+deb13u6, which has the security
