@@ -151,6 +151,29 @@ OVERRIDE_globalStorageOptions_KeepConnections=0
 OVERRIDE_persistentStorageOptions_KeepConnections=0
 ```
 
+### Patroni: TLS verification
+
+When `PatroniUrl` uses `https`, the certificate of the Patroni API can be
+verified. Without this verification, someone able to intercept the traffic
+between LemonLDAP::NG and Patroni can redirect the session backend to their own
+server, and collect the password of the database.
+
+| Session backend | Verification by default |
+| --- | --- |
+| `Apache::Session::Browseable::Patroni` | disabled |
+| `Web::Session::Patroni` | enabled |
+
+To choose, set `PatroniVerifySSL` to `1` or `0` in the options of each session
+backend. With a self-signed certificate or a private CA, keep the verification
+and give the certificate in `PatroniSSLCAFile`:
+
+```shell
+OVERRIDE_globalStorageOptions_PatroniVerifySSL=1
+OVERRIDE_globalStorageOptions_PatroniSSLCAFile=/etc/ssl/patroni-ca.pem
+```
+
+The host name of `PatroniUrl` must match the certificate.
+
 ### Override configuration parameters
 
 You can easily override any Lemonldap::NG configuration parameter using the
