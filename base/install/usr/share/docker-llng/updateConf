@@ -61,18 +61,21 @@ elsif ( $command eq 'set' or $command eq 'setDomain' or $command eq 'setkey' ) {
         die "Missing key and value" unless @ARGV;
         my ( $c, $key, $offset ) = follow( $conf, @ARGV );
         if ( $c->{$key} ne $val ) {
-            my $old     = $c->{$key};
             my $realVal = $val;
             if ( $val =~ /^[\{\[].*[\]\}]$/s ) {
                 $realVal = eval { JSON::from_json($val) };
-                die "Bad value for $ARGV[1]: $@" if $@;
+                if ($@) {
+
+                    # The JSON error quotes the value: keep only its reason
+                    my $err = $@ =~ s/\s*\(before .*//sr;
+                    die "Bad value for $offset$key: $err\n";
+                }
             }
             $c->{$key} = $realVal;
             $confAcc->saveConf( $conf, force => 1, cfgNumFixed => 1 );
-            print STDERR "Key $offset$key updated from "
-              . hide( $key, $old )
-              . " to "
-              . hide( $key, $val ) . "\n";
+
+            # Never print the values: they may be secrets
+            print STDERR "Key $offset$key updated\n";
         }
     }
     elsif ( $command eq 'setDomain' ) {
@@ -179,17 +182,6 @@ sub genUuid {
     chomp $u;
     $u =~ s/-//g;
     return $u;
-}
-
-# Don't leak secrets in logs: hide the whole value of a secret key, and the
-# password/secret fields of a JSON value (storage/broker options)
-sub hide {
-    my ( $key, $val ) = @_;
-    return $val if ref $val or $val eq '';
-    return '<hidden for security>' if $key =~ /^key$|pass|secret/i;
-    $val =~
-s/("[^"]*(?:pass|secret)[^"]*"\s*:\s*)"(?:[^"\\]|\\.)*"/$1"<hidden for security>"/gi;
-    return $val;
 }
 
 sub follow {
