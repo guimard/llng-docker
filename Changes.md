@@ -1,6 +1,6 @@
 # Changes
 
-## v2.24.0-2 _(UNRELEASED)_
+## v2.24.0-2 _(2026-12-28)_
 
 - Pub/Sub server (`webpubsub` image):
   - a message that is not a JSON object no longer stops the server
