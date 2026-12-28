@@ -2,6 +2,14 @@
 
 ## v2.24.0-2 _(UNRELEASED)_
 
+- Pub/Sub server (`webpubsub` image):
+  - a message that is not a JSON object no longer stops the server
+  - new `PUBSUB_MAX_CONNECTIONS` parameter (4096 by default); subscribers that
+    disappeared are detected (TCP keepalive)
+  - without `PUBSUB_TOKEN`, requests sent by a web page of another site are
+    refused, and a message is always displayed at startup. **Set a token**: this
+    is required if the server is behind a reverse-proxy that changes the `Host`
+    header
 - Start-up scripts no longer write configuration values to the container logs:
   they could contain secrets (database and LDAP passwords, private keys,
   `CROWDSEC_KEY`, `OVERRIDE_*` values, and the whole `/llng-conf/conf.json` when

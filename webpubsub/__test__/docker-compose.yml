@@ -13,12 +13,22 @@ services:
         aliases:
           - pubsub.example.com
 
+  # Same server without token
+  pubsub-open:
+    image: yadd/lemonldap-ng-webpubsub
+    environment:
+      - PUBSUB_MAX_CONNECTIONS=5
+    networks:
+      pubsubtest:
+
   test:
     image: yadd/lemonldap-ng-webpubsub-test
     build:
       context: .
     depends_on:
       pubsub:
+        condition: service_started
+      pubsub-open:
         condition: service_started
     networks:
       pubsubtest:
