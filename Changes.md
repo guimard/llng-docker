@@ -1,6 +1,6 @@
 # LTS 2.21.x Changes
 
-## v2.21.7-2 _(UNRELEASED)_
+## v2.21.7-2 _(2026-12-28)_
 
 - Pub/Sub server (`webpubsub` image, and `pubsubWebServer` in the base
   images):
