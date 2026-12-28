@@ -20,6 +20,12 @@
   new connection when the leader is lost inside a transaction. A connection
   failure now returns an error instead of dying when `RaiseError` is off
 - Base: remove a duplicate copy of DBD::Patroni (`DBD/Patroni/Patroni*`)
+- New manager: display the parameters that were missing from some forms, such as
+  the authorization rules of `pam-access`, the OpenBao parameters of `ssh-ca` or
+  the URLs of the REST second factor
+  ([LLNG !1323](https://gitlab.ow2.org/lemonldap-ng/lemonldap-ng/-/merge_requests/1323),
+  #131)
+- Manager: fix the path of the embedded documentation (404 errors)
 
 ## v2.24.0-1 _(2026-12-22)_
 

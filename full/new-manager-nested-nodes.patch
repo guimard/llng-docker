@@ -1,0 +1,58 @@
+New manager: display the containers nested in another one (authorization
+rules of pam-access, OpenBao parameters of ssh-ca, URLs of REST 2FA,...)
+manager.min.js has very long lines: the same change is done by the Dockerfile.
+To remove with LLNG 2.24.1
+Upstream: https://gitlab.ow2.org/lemonldap-ng/lemonldap-ng/-/merge_requests/1323
+
+diff -Nur a/usr/share/lemonldap-ng/manager/htdocs/static/new/manager.js b/usr/share/lemonldap-ng/manager/htdocs/static/new/manager.js
+--- a/usr/share/lemonldap-ng/manager/htdocs/static/new/manager.js
++++ b/usr/share/lemonldap-ng/manager/htdocs/static/new/manager.js
+@@ -27429,7 +27429,16 @@
+ 	            id: id,
+ 	            app: app,
+ 	            parent: parentId,
+-	        }, function () { return nodes_1.map(function (node) { return recursTree(node, config, id, app); }); });
++	        }, function () {
++	            return nodes_1.map(function (node) {
++	                var child = recursTree(node, config, id, app);
++	                if (child.type === "simpleInputContainer" &&
++	                    nodeType(tree) === "simpleInputContainer") {
++	                    child.nested = true;
++	                }
++	                return child;
++	            });
++	        });
+ 	    }
+ 	    return {
+ 	        name: t$1(tree.title),
+@@ -77436,13 +77445,16 @@
+ 	    // react-arborist rebuilds its whole node tree on each update (every
+ 	    // open/close). Only hand it the children of visible nodes: those of an open
+ 	    // node, and one level more so that the selected node's children are known
+-	    // to the detail pane (simpleInputContainer, container forms). Closed
+-	    // internal nodes get an empty list, which keeps them displayed as folders.
++	    // to the detail pane (simpleInputContainer, container forms). This pane
++	    // renders nested simpleInputContainer recursively, so they always need their
++	    // children. Closed internal nodes get an empty list, which keeps them
++	    // displayed as folders.
+ 	    var childrenAccessor = reactExports.useCallback(function (d) {
+ 	        if (!("children" in d))
+ 	            return null;
+ 	        var api = treeRef.current;
+ 	        if (d.parent === "root" ||
++	            d.nested ||
+ 	            (api && (api.isOpen(d.id) || (d.parent && api.isOpen(d.parent))))) {
+ 	            return d.children || [];
+ 	        }
+diff -Nur a/usr/share/lemonldap-ng/manager/htdocs/templates/new/manager.tpl b/usr/share/lemonldap-ng/manager/htdocs/templates/new/manager.tpl
+--- a/usr/share/lemonldap-ng/manager/htdocs/templates/new/manager.tpl
++++ b/usr/share/lemonldap-ng/manager/htdocs/templates/new/manager.tpl
+@@ -9,6 +9,6 @@
+   <body>
+     <div id="root" />
+     <script src="<TMPL_VAR NAME="SCRIPTNAME">psgi.js"></script>
+-    <script src="<TMPL_VAR NAME="STATIC_PREFIX">new/manager.min.js?v=484da5162120"></script>
++    <script src="<TMPL_VAR NAME="STATIC_PREFIX">new/manager.min.js?v=b0beede0b2f0"></script>
+   </body>
+ </html>
+\ Pas de fin de ligne à la fin du fichier

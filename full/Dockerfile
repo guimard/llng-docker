@@ -38,7 +38,12 @@ RUN set -e && for p in \
 	samlStrictIdpSelection.patch \
 	saml-idp-api.patch \
 	cas-srv-options.patch \
+	new-manager-nested-nodes.patch \
     ; do echo patch $p && patch -p1 < $p || exit 1; done && \
+    echo "Same change as new-manager-nested-nodes.patch, in the minified file (must give the upstream one)" && \
+    perl -i -pe 's/\Qfunction(e){return Od(e,t,i,r)}\E/function(n){var a=Od(n,t,i,r);return"simpleInputContainer"===a.type&&"simpleInputContainer"===Rd(e)&&(a.nested=!0),a}/; s/\Q"root"===e.parent||t&&(\E/"root"===e.parent||e.nested||t&&(/' \
+        /usr/share/lemonldap-ng/manager/htdocs/static/new/manager.min.js && \
+    echo "ada18de56e17cef9efa9110bebff0e127cafd55942b3f3703dbbade2a3fbea99  /usr/share/lemonldap-ng/manager/htdocs/static/new/manager.min.js" | sha256sum -c && \
     rm -f *.patch && \
     find /usr/share/perl5/Lemonldap -name '*.orig' -delete && \
     perl -i -pe 's#^(use constant DEFAULTCONFFILE).*$#$1 => "/etc/lemonldap-ng/lemonldap-ng.ini";# && print STDERR "OK\n"' \
