@@ -127,7 +127,8 @@ unless ($token) {
 # listening socket stays readable and the main loop runs without pause
 my $maxFd = POSIX::sysconf( POSIX::_SC_OPEN_MAX() );
 if ( $maxFd and $maxFd > 0 and $maxConnections > $maxFd - 32 ) {
-    $maxConnections = $maxFd > 64 ? $maxFd - 32 : 32;
+    die "Open files limit too low ($maxFd)" if $maxFd <= 32;
+    $maxConnections = $maxFd - 32;
     warning "Max connections reduced to $maxConnections (open files limit)";
 }
 
@@ -640,7 +641,9 @@ messages is disconnected when more than 1 MiB of data is waiting for it.
 
 When no token is set, requests sent by a web page of another site I<("Origin"
 header different from the "Host" header)> are refused. This is not an
-authentication: set a token, see B<--token>.
+authentication, and it doesn't protect against DNS rebinding I<(a site whose
+name is redirected to the address of this server)>: only a token does, see
+B<--token>.
 
 =head2 Options
 
