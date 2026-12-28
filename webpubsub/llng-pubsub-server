@@ -10,7 +10,8 @@ use Protocol::WebSocket::Handshake::Server;
 use Protocol::WebSocket::Frame;
 use Regexp::Common qw(net);
 use Socket
-  qw(AF_INET AF_INET6 inet_ntop unpack_sockaddr_in unpack_sockaddr_in6);
+  qw(AF_INET AF_INET6 IPPROTO_TCP SOL_SOCKET SO_KEEPALIVE inet_ntop
+  unpack_sockaddr_in unpack_sockaddr_in6);
 use URI;
 
 # 1. Parse options
@@ -20,7 +21,7 @@ my (
     $_debug,         $group,          $help,        $key,
     $maxRequestSize, $maxRequestTime, $maxRestarts, $maxWaitingConn,
     $quiet,          $pidFile,        $port,        $restartWindow,
-    $token,          $user,
+    $token,          $user,           $maxConnections,
 );
 
 # HTTP header separator
@@ -40,6 +41,7 @@ GetOptions(
     'group|g=s'          => \$group,
     'help|h'             => \$help,
     'key=s'              => \$key,
+    'max-connections=i'  => \$maxConnections,
     'max-request-size=s' => \$maxRequestSize,
     'max-request-time=s' => \$maxRequestTime,
     'max-restarts=s'     => \$maxRestarts,
@@ -59,6 +61,7 @@ $daemon         ||= $ENV{PUBSUB_DAEMON};
 $_debug         ||= $ENV{PUBSUB_DEBUG};
 $group          ||= $ENV{PUBSUB_GROUP};
 $key            ||= $ENV{PUBSUB_KEY};
+$maxConnections ||= $ENV{PUBSUB_MAX_CONNECTIONS} || 4096;
 $maxRequestSize ||= $ENV{PUBSUB_MAX_REQUEST_SIZE} || 8192;
 $maxRequestTime ||= $ENV{PUBSUB_MAX_REQUEST_TIME} || 5;
 $maxRestarts    ||= $ENV{PUBSUB_MAX_RESTARTS}     || 5;
@@ -115,9 +118,18 @@ if ( $cert xor $key ) {
     die '--cert and --key must be used together';
 }
 
+# Displayed even with --quiet
 unless ($token) {
-    warning "No token given, this means that anybody can use this server"
-      unless $quiet;
+    error "No token given, this means that anybody can use this server";
+}
+
+# Keep some file descriptors free: if accept() fails because none is left, the
+# listening socket stays readable and the main loop runs without pause
+my $maxFd = POSIX::sysconf( POSIX::_SC_OPEN_MAX() );
+if ( $maxFd and $maxFd > 0 and $maxConnections > $maxFd - 32 ) {
+    die "Open files limit too low ($maxFd)" if $maxFd <= 32;
+    $maxConnections = $maxFd - 32;
+    warning "Max connections reduced to $maxConnections (open files limit)";
 }
 
 # 2. Create server
@@ -238,6 +250,12 @@ while (1) {
 sub acceptClients {
     my ($server) = @_;
     while ( my $sock = $server->accept ) {
+        if ( keys(%conns) >= $maxConnections ) {
+            warning "Too many connections, client refused";
+            close $sock;
+            next;
+        }
+        setKeepAlive($sock);
         my $c = {
             sock  => $sock,
             fd    => fileno($sock),
@@ -266,6 +284,20 @@ sub acceptClients {
         $sock->blocking(0);
         $conns{ $c->{fd} } = $c;
         $selector->add($sock);
+    }
+}
+
+# Subscribers can stay silent for a long time and LLNG clients don't answer to
+# websocket pings: let the kernel detect those that disappeared
+sub setKeepAlive {
+    my ($sock) = @_;
+    setsockopt( $sock, SOL_SOCKET, SO_KEEPALIVE, 1 );
+    my %opts = ( TCP_KEEPIDLE => 60, TCP_KEEPINTVL => 15, TCP_KEEPCNT => 4 );
+    foreach my $name ( keys %opts ) {
+
+        # Not available on all systems
+        my $opt = eval { Socket->can($name)->() } or next;
+        setsockopt( $sock, IPPROTO_TCP, $opt, $opts{$name} );
     }
 }
 
@@ -306,7 +338,12 @@ sub readClient {
     }
 
     if ( $c->{state} eq 'request' ) {
-        processRequest($c);
+
+        # An error in a request must not stop the server
+        unless ( eval { processRequest($c); 1 } ) {
+            error "Request error: $@";
+            cleanupClient($c);
+        }
     }
     else {
         # Subscribers are read-only clients: their messages are discarded
@@ -350,6 +387,18 @@ sub processRequest {
     # Auth check
     if ( $token and $hdr{authorization} ne "Bearer $token" ) {
         return sendHttp( $c, 401, "Unauthorized", "Bad token" );
+    }
+
+    # Without token, a web page could use the browser of a visitor to reach this
+    # server. Browsers set the "Origin" header. LLNG clients set it too when
+    # they subscribe, but with the name of this server
+    if ( !$token and defined $hdr{origin} ) {
+        my ($origin) = $hdr{origin} =~ m{^https?://([^/\s]+)$}i;
+        unless ( $origin and lc($origin) eq lc( $hdr{host} // '' ) ) {
+            error "Request refused, bad origin (set a token if this server "
+              . "is behind a reverse-proxy that changes the Host header)";
+            return sendHttp( $c, 403, "Forbidden", "Bad origin" );
+        }
     }
 
     # WebSocket GET
@@ -400,7 +449,7 @@ sub processRequest {
         $body = substr( $body, 0, $len );
 
         my $data = eval { $json->decode($body) };
-        if ( $@ || !defined $data ) {
+        if ( $@ || ref($data) ne 'HASH' ) {
             return sendHttp( $c, 400, "Bad Request",
                 "Missing or invalid JSON" );
         }
@@ -408,7 +457,7 @@ sub processRequest {
         debug "Message to publish: $body";
 
         my $channel = $data->{channel};
-        unless ($channel) {
+        if ( !$channel || ref $channel ) {
             return sendHttp( $c, 400, "Bad Request", "Missing channel" );
         }
 
@@ -590,6 +639,12 @@ All connections are handled in a single process with non-blocking I/O: a slow
 or idle client can't block the server. A subscriber that doesn't read its
 messages is disconnected when more than 1 MiB of data is waiting for it.
 
+When no token is set, requests sent by a web page of another site I<("Origin"
+header different from the "Host" header)> are refused. This is not an
+authentication, and it doesn't protect against DNS rebinding I<(a site whose
+name is redirected to the address of this server)>: only a token does, see
+B<--token>.
+
 =head2 Options
 
 All options except B<--help> can have default value overriden by an
@@ -634,6 +689,15 @@ Environment variable: B<PUBSUB_CERT>
 Optional server TLS key.
 
 Environment variable: B<PUBSUB_KEY>
+
+=item * B<--max-connections E<lt>valueE<gt>> I<(default: 4096)>
+
+Maximum number of simultaneous connections, subscribers included. New clients
+are disconnected when this number is reached. Each LLNG process that listens to
+events uses one connection. This value is reduced if the limit of open files of
+the process is lower.
+
+Environment variable: B<PUBSUB_MAX_CONNECTIONS>
 
 =item * B<--max-request-size E<lt>valueE<gt>> I<(default: 8192)>
 
@@ -704,7 +768,8 @@ Environment variable: B<PUBSUB_RESTART_WINDOW>
 
 =item * B<--quiet>
 
-Don't display warnings and access logs unless an explicit B<--access-log> is set.
+Don't display warnings and access logs unless an explicit B<--access-log> is
+set. Errors and the lack of token are always displayed.
 
 Environment variable: B<PUBSUB_QUIET>
 
