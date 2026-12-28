@@ -37,8 +37,10 @@ $ curl -XPOST -d '{"foo":"bar","bar":"baz","baz":"foo","channel":"chan1"}' -H 'A
 - `PUBSUB_QUIET`, default 1
 - `PUBSUB_PORT`, default: 8443 if `PUBSUB_CERT` and `PUBSUB_KEY` are set, 8080 else
 - `PUBSUB_TOKEN`: **should always be set**. Without token, anybody who can reach
-  this server can read and send events; only the requests sent by a web page of
-  another site are refused
+  this server can read and send events. The requests sent by a web page of
+  another site are refused, but this doesn't protect against DNS rebinding _(a
+  site whose name is redirected to the address of this server)_: only a token
+  does
 
 ## API
 

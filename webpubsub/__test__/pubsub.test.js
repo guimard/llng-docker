@@ -21,6 +21,7 @@ describe('WebSocket Pub/Sub integration test', function () {
 
     ws.on('open', () => {
       console.log('WebSocket connected');
+      done(); // The subscription is active, messages can be sent
     });
 
     ws.on('message', (data) => {
@@ -30,7 +31,6 @@ describe('WebSocket Pub/Sub integration test', function () {
     ws.on('error', (err) => {
       done(err); // Fait échouer le test si erreur de connexion
     });
-      done();  // Signal que le test peut continuer une fois le message reçu
   });
 
   afterEach(function () {
