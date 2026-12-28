@@ -10,7 +10,7 @@ env:
   VERSION: 2.24.0
   PGVERSION: 17
   DEBIANRELEASE: trixie
-  DOCKERREVISION: 1
+  DOCKERREVISION: 2
 
 on:
   push:
