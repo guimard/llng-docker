@@ -59,7 +59,7 @@ RUN set -e && for p in \
     history-password-events.patch \
     web-session-purge.patch \
     oidc-basic-urldecode.patch \
-    ; do echo patch $p && patch -p1 < $p; done && \
+    ; do echo patch $p && patch -p1 < $p || exit 1; done && \
     cp -f /usr/share/lemonldap-ng/portal/htdocs/static/common/js/kerberosChoice.js /usr/share/lemonldap-ng/portal/htdocs/static/common/js/kerberosChoice.min.js && \
     rm -f /*.patch && \
     find /usr/share/perl5/Lemonldap -name '*.orig' -delete && \

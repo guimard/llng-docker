@@ -30,6 +30,7 @@
   of a transaction go to the leader, and a statement is no longer replayed on a
   new connection when the leader is lost inside a transaction. A connection
   failure now returns an error instead of dying when `RaiseError` is off
+- `portal` and `uwsgi-portal`: the build now stops when a patch does not apply
 
 ## v2.21.7-1 _(2026-12-22)_
 
