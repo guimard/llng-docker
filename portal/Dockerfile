@@ -83,6 +83,7 @@ RUN set -e && for p in \
     crypt-jwt-ecdh-es.patch \
     4063-protect-session.patch \
     4063-protect-rt.patch \
+    4120-token-local-cache.patch \
     ; do echo patch $p && patch -p1 < $p || exit 1; done && \
     rm -f /usr/share/lemonldap-ng/portal/htdocs/static/common/js/carousel.min.js && \
     ln -s carousel.js /usr/share/lemonldap-ng/portal/htdocs/static/common/js/carousel.min.js && \
