@@ -1,5 +1,12 @@
 # LTS 2.21.x Changes
 
+## v2.21.7-3 _(unreleased)_
+
+- Portal: with several nodes and `tokenUseGlobalStorage`, tokens are no longer read
+  from the local session cache of the node. The mandatory 2FA registration could
+  display an error although the device was registered
+  ([LLNG #4120](https://gitlab.ow2.org/lemonldap-ng/lemonldap-ng/-/issues/4120))
+
 ## v2.21.7-2 _(2026-12-28)_
 
 - Pub/Sub server (`webpubsub` image, and `pubsubWebServer` in the base

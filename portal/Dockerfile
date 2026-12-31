@@ -59,6 +59,7 @@ RUN set -e && for p in \
     history-password-events.patch \
     web-session-purge.patch \
     oidc-basic-urldecode.patch \
+    4120-token-local-cache.patch \
     ; do echo patch $p && patch -p1 < $p || exit 1; done && \
     cp -f /usr/share/lemonldap-ng/portal/htdocs/static/common/js/kerberosChoice.js /usr/share/lemonldap-ng/portal/htdocs/static/common/js/kerberosChoice.min.js && \
     rm -f /*.patch && \

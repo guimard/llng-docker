@@ -1,0 +1,27 @@
+--- a/usr/share/perl5/Lemonldap/NG/Portal/Main/Run.pm	2026-12-31 12:05:01.041610680 +0100
++++ b/usr/share/perl5/Lemonldap/NG/Portal/Main/Run.pm	2026-12-31 12:05:01.043630710 +0100
+@@ -553,6 +553,15 @@
+         $self->logger->debug("Try to get a new $args{kind} session");
+     }
+ 
++    # Other portal nodes update TOKEN sessions without refreshing our local
++    # cache, so skip it. Not with proxy backends (SOAP/REST), which need it: the
++    # remote server does not keep the session kind nor return hidden values
++    my $cacheModule = $self->conf->{localSessionStorage};
++    undef $cacheModule
++      if $args{kind} eq 'TOKEN'
++      and $self->conf->{globalStorage} !~
++      /^Lemonldap::NG::Common::Apache::Session::/;
++
+     my $as = Lemonldap::NG::Common::Session->new( {
+ 
+             # The $args{hashStore} permits one to override the
+@@ -561,7 +570,7 @@
+             hashStore => $args{hashStore} // $self->conf->{hashedSessionStore},
+             storageModule        => $self->conf->{globalStorage},
+             storageModuleOptions => $self->conf->{globalStorageOptions},
+-            cacheModule          => $self->conf->{localSessionStorage},
++            cacheModule          => $cacheModule,
+             cacheModuleOptions   => $self->conf->{localSessionStorageOptions},
+             id                   => $id,
+             force                => $args{force},
