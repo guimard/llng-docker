@@ -1,11 +1,12 @@
 # Changes
 
-## v2.24.0-3 _(unreleased)_
+## v2.24.0-3 _(2026-12-31)_
 
 - Portal: with several nodes and `tokenUseGlobalStorage`, tokens are no longer read
   from the local session cache of the node. The mandatory 2FA registration could
   display an error although the device was registered
   ([LLNG #4120](https://gitlab.ow2.org/lemonldap-ng/lemonldap-ng/-/issues/4120))
+- Rebuild with plugins 0.8.0
 
 ## v2.24.0-2 _(2026-12-28)_
 
