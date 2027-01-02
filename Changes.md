@@ -1,5 +1,9 @@
 # Changes
 
+## v2.24.0-4 _(UNRELEASED)_
+
+- Update plugins to 0.8.1-beta1
+
 ## v2.24.0-3 _(2026-12-31)_
 
 - Portal: with several nodes and `tokenUseGlobalStorage`, tokens are no longer read
